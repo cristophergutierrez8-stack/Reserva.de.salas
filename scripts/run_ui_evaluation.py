@@ -104,6 +104,18 @@ RUT_REGRESSION_CASES = [
     ("UI-RUT-04", "Búsqueda asistida de RUT legado"),
 ]
 CASE_DETAILS = {
+    "UI-AUTH-01": (
+        "INC-004; RF01/CP02; bloqueo de autenticación actualizado",
+        "Comprobar en navegador que el tercer fallo de la misma cuenta devuelve el mensaje de bloqueo de 60 minutos.",
+        "Cuenta ficticia ui_student; tres contraseñas incorrectas desde 127.0.0.1.",
+        "Enviar tres intentos erróneos en el formulario y verificar la página HTTP 429 con el mensaje temporal.",
+    ),
+    "UI-AUTH-02": (
+        "INC-004; RF01/CP02; aislamiento por combinación cuenta/IP",
+        "Comprobar que otros roles pueden iniciar sesión desde la misma IP después de bloquear una cuenta.",
+        "Cuentas ficticias ui_student_assisted, ui_secretaria y ui_admin desde 127.0.0.1.",
+        "Bloquear ui_student y después iniciar sesión como alumno, Secretaría y Administración desde el mismo navegador local.",
+    ),
     "UI-01": (
         "Solicitud UI, pruebas de interfaz: inicio y cierre de sesión",
         "Comprobar el rechazo de credenciales incorrectas y el acceso/salida de un alumno.",
@@ -576,6 +588,115 @@ def run_ui_case(browser, log, results, case_id, name, role, expected, action,
         expected, obtained, status, time.monotonic() - started, evidence,
     )
     write_log(log, f"{case_id} {status}: {obtained}")
+
+
+def capture_auth_lockout_evidence(browser, log, results, run_stamp):
+    started = time.monotonic()
+    page = browser.new_page(viewport={"width": 1920, "height": 1080})
+    install_bootstrap_interception(page, log)
+    page.set_default_timeout(10000)
+    evidence = ""
+    try:
+        goto(page, "/login/")
+        for attempt in range(3):
+            page.locator("#id_username").fill("ui_student")
+            page.locator("#id_password").fill(f"IncorrectUiPassword{attempt}!")
+            page.locator('#loginForm button[type="submit"]').click()
+            if attempt < 2:
+                page.get_by_text(
+                    "Credenciales de inicio de sesión inválidas.",
+                    exact=False,
+                ).wait_for()
+        page.get_by_role(
+            "heading",
+            name="Acceso bloqueado temporalmente",
+        ).wait_for()
+        evidence = screenshot(
+            page,
+            "desktop",
+            "UI-AUTH-01-lockout-message",
+            run_stamp,
+        )
+        obtained = "El tercer fallo mostró el mensaje de bloqueo HTTP 429 por 60 minutos."
+        status = "Aprobada"
+    except AssertionError as error:
+        obtained = str(error)
+        status = "Fallida"
+    except Exception as error:
+        obtained = f"{type(error).__name__}: {error}"
+        status = "Error"
+        write_log(log, traceback.format_exc())
+    finally:
+        page.close()
+    add_result(
+        results,
+        "UI-AUTH-01",
+        "Mensaje visual de bloqueo temporal",
+        "Autenticación",
+        "Alumno",
+        "1920x1080",
+        "Tras tres fallos consecutivos, mostrar un mensaje claro y una espera de 60 minutos.",
+        obtained,
+        status,
+        time.monotonic() - started,
+        evidence,
+    )
+    write_log(log, f"UI-AUTH-01 {status}: {obtained}")
+
+    started = time.monotonic()
+    screenshots = []
+    obtained = ""
+    status = "Aprobada"
+    role_users = (
+        ("ui_student_assisted", "Alumno"),
+        ("ui_secretaria", "Secretaría"),
+        ("ui_admin", "Administración"),
+    )
+    try:
+        for username, role in role_users:
+            role_page = browser.new_page(viewport={"width": 1920, "height": 1080})
+            install_bootstrap_interception(role_page, log)
+            role_page.set_default_timeout(10000)
+            try:
+                login(role_page, username)
+                body = role_page.locator("body").inner_text()
+                if "Bienvenido(a)" not in body:
+                    raise AssertionError(f"{role} welcome message was missing.")
+                screenshots.append(
+                    screenshot(
+                        role_page,
+                        "desktop",
+                        f"UI-AUTH-02-{username}-same-ip",
+                        run_stamp,
+                    )
+                )
+            finally:
+                role_page.close()
+        obtained = (
+            "Alumno, Secretaría y Administración iniciaron sesión desde REMOTE_ADDR "
+            "127.0.0.1 después del bloqueo de otra cuenta."
+        )
+    except AssertionError as error:
+        obtained = str(error)
+        status = "Fallida"
+    except Exception as error:
+        obtained = f"{type(error).__name__}: {error}"
+        status = "Error"
+        write_log(log, traceback.format_exc())
+    add_result(
+        results,
+        "UI-AUTH-02",
+        "Otros roles inician sesión desde la misma IP",
+        "Autenticación",
+        "Alumno, Secretaría y Administración",
+        "1920x1080",
+        "Otras cuentas válidas de la IP compartida no quedan bloqueadas.",
+        obtained,
+        status,
+        time.monotonic() - started,
+        "; ".join(screenshots),
+    )
+    write_log(log, f"UI-AUTH-02 {status}: {obtained}")
 
 
 def select_room(page, option_index):
@@ -1364,7 +1485,14 @@ def result_counts(rows):
     }
 
 
-def add_previous_run_comparison(lines, previous, results, duration, screenshot_count):
+def add_previous_run_comparison(
+    lines,
+    previous,
+    results,
+    duration,
+    screenshot_count,
+    current_version,
+):
     old = result_counts(previous["rows"])
     current = result_counts(results)
     lines.extend(
@@ -1372,7 +1500,8 @@ def add_previous_run_comparison(lines, previous, results, duration, screenshot_c
             "",
             f"## Comparación con la ejecución {previous['version']}",
             "",
-            f"| Métrica | {previous['version']} | v3 | Cambio v3−{previous['version']} |",
+            f"| Métrica | {previous['version']} | {current_version} | "
+            f"Cambio {current_version}−{previous['version']} |",
             "|---|---:|---:|---:|",
         ]
     )
@@ -1423,7 +1552,7 @@ def add_previous_run_comparison(lines, previous, results, duration, screenshot_c
             "",
             "### Cambios de estado por caso",
             "",
-            f"| ID | Estado {previous['version']} | Estado v3 |",
+            f"| ID | Estado {previous['version']} | Estado {current_version} |",
             "|---|---|---|",
         ]
     )
@@ -1444,15 +1573,18 @@ def render_ui_report(
     previous_run=None,
     bootstrap_hashes=None,
     external_failures=None,
+    current_version="v3",
 ):
     totals = Counter(row["status"] for row in results)
     planned = len(FUNCTIONAL_CASES) + len(VIEWPORTS) * len(RESPONSIVE_CASES)
     rut_case_count = (
         len(RUT_REGRESSION_CASES)
-        if previous_run and previous_run["version"] == "v2"
+        if previous_run and previous_run["version"] in ("v2", "v3")
         else 0
     )
+    auth_case_count = 2 if previous_run and previous_run["version"] == "v3" else 0
     planned += rut_case_count
+    planned += auth_case_count
     executed = totals["Aprobada"] + totals["Fallida"] + totals["Error"]
     screenshots_by_device = {
         device: sum(
@@ -1487,7 +1619,8 @@ def render_ui_report(
         "",
         f"- Casos planificados: **{planned}** ({len(FUNCTIONAL_CASES)} funcionales, "
         f"{len(VIEWPORTS) * len(RESPONSIVE_CASES)} responsive"
-        f"{f' y {rut_case_count} regresiones RUT' if rut_case_count else ''}).",
+        f"{f' y {rut_case_count} regresiones RUT' if rut_case_count else ''}"
+        f"{f' y {auth_case_count} evidencias UI de autenticación' if auth_case_count else ''}).",
         f"- Casos ejecutados: **{executed}**.",
         f"- Aprobados: **{totals['Aprobada']}**; fallidos: **{totals['Fallida']}**; errores: **{totals['Error']}**; omitidos: **{totals['Omitida']}**.",
         f"- Porcentaje de ejecución: **{100 * executed / planned:.2f}%**.",
@@ -1502,22 +1635,44 @@ def render_ui_report(
         )
         + ".",
         "",
-        "La inspección es automatizada con navegador; no representa entrevistas, opiniones ni pruebas con usuarios reales. Las 56 pruebas Django existentes y sus aserciones se conservaron sin cambios.",
+        "La inspección es automatizada con navegador; no representa entrevistas, opiniones ni pruebas con usuarios reales. Las 62 pruebas Django existentes y sus aserciones se conservaron sin cambios.",
     ]
     if rut_case_count:
-        original_cases = [row for row in results if row["case_id"] not in {case[0] for case in RUT_REGRESSION_CASES}]
+        original_cases = [
+            row for row in results
+            if not row["case_id"].startswith("UI-AUTH-")
+            and (
+                previous_run["version"] != "v2"
+                or row["case_id"] not in {case[0] for case in RUT_REGRESSION_CASES}
+            )
+        ]
         original_totals = Counter(row["status"] for row in original_cases)
+        baseline_label = (
+            "42 casos UI v2 originales"
+            if previous_run["version"] == "v2"
+            else "46 casos UI v3"
+        )
         lines.extend(
             [
                 "",
-                f"Los **42 casos UI v2 originales** se repitieron: {original_totals['Aprobada']} aprobados, "
+                f"Los **{baseline_label}** se repitieron: {original_totals['Aprobada']} aprobados, "
                 f"{original_totals['Fallida']} fallidos, {original_totals['Error']} errores y "
-                f"{original_totals['Omitida']} omitidos. Se agregaron aparte {rut_case_count} casos de regresión RUT.",
+                f"{original_totals['Omitida']} omitidos."
+                + (
+                    f" Se agregaron aparte {rut_case_count} casos de regresión RUT."
+                    if previous_run["version"] == "v2"
+                    else f" Se agregaron {auth_case_count} casos UI de autenticación y se mantuvieron las regresiones RUT."
+                ),
             ]
         )
     if previous_run:
         add_previous_run_comparison(
-            lines, previous_run, results, duration, len(screenshots)
+            lines,
+            previous_run,
+            results,
+            duration,
+            len(screenshots),
+            current_version,
         )
         lines.extend(
             [
@@ -1778,7 +1933,7 @@ def render_incidents(results):
     return "\n".join(lines) + "\n"
 
 
-def planned_case_rows(results, reason, include_rut=False):
+def planned_case_rows(results, reason, include_rut=False, include_auth=False):
     existing = {row["case_id"] for row in results}
     planned = [
         (case_id, name, "Funcional", "Varios", "Todos", expected)
@@ -1800,6 +1955,13 @@ def planned_case_rows(results, reason, include_rut=False):
         planned.extend(
             (case_id, name, "Regresión RUT", "Administrador/Secretaría", "1920x1080", name)
             for case_id, name in RUT_REGRESSION_CASES
+        )
+    if include_auth:
+        planned.extend(
+            (
+                ("UI-AUTH-01", "Mensaje visual de bloqueo temporal", "Autenticación", "Alumno", "1920x1080", "Bloqueo visible"),
+                ("UI-AUTH-02", "Otros roles inician sesión desde la misma IP", "Autenticación", "Alumno/Secretaría/Administración", "1920x1080", "Acceso de otras cuentas"),
+            )
         )
     for case_id, name, test_type, role, resolution, expected in planned:
         if case_id not in existing:
@@ -1827,10 +1989,10 @@ def planned_case_rows(results, reason, include_rut=False):
 
 def main():
     parser = argparse.ArgumentParser(description="Run isolated Playwright UI evaluation.")
-    parser.add_argument("--version", choices=("v2", "v3"), help="Write versioned evidence without replacing earlier runs.")
+    parser.add_argument("--version", choices=("v2", "v3", "v4"), help="Write versioned evidence without replacing earlier runs.")
     args = parser.parse_args()
     suffix = f"-{args.version}" if args.version else ""
-    previous_version = {"v2": "v1", "v3": "v2"}.get(args.version)
+    previous_version = {"v2": "v1", "v3": "v2", "v4": "v3"}.get(args.version)
     previous_run = load_previous_ui_run(previous_version) if previous_version else None
     REPORTS.mkdir(exist_ok=True)
     run_stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -1948,7 +2110,7 @@ def main():
                             action,
                             run_stamp,
                         )
-                    if args.version == "v3":
+                    if args.version in ("v3", "v4"):
                         for case_id, name, role, expected, action in rut_regression_actions(run_stamp):
                             run_ui_case(
                                 browser,
@@ -1962,6 +2124,13 @@ def main():
                                 run_stamp,
                             )
                     capture_responsive(browser, log, results, run_stamp)
+                    if args.version == "v4":
+                        capture_auth_lockout_evidence(
+                            browser,
+                            log,
+                            results,
+                            run_stamp,
+                        )
                     browser.close()
                     browser = None
                     screenshots = [
@@ -1994,7 +2163,8 @@ def main():
             planned_case_rows(
                 results,
                 infrastructure_error,
-                include_rut=args.version == "v3",
+                include_rut=args.version in ("v3", "v4"),
+                include_auth=args.version == "v4",
             )
 
         with results_path.open("w", encoding="utf-8", newline="") as output:
@@ -2014,6 +2184,7 @@ def main():
             previous_run=previous_run,
             bootstrap_hashes=bootstrap_hashes,
             external_failures=failed_external_resources(log_path),
+            current_version=args.version or "default",
         )
         report_path.write_text(report, encoding="utf-8")
         if not args.version:

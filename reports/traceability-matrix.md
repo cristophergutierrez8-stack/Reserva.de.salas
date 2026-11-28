@@ -1,6 +1,6 @@
 # Matriz de trazabilidad — Evaluación N.º 2
 
-La matriz incluye las 41 pruebas originales sin cambios y los 15 casos nuevos. Para los casos originales, objetivo, entradas, procedimiento y aserciones se referencian a su método de prueba fuente.
+La matriz histórica conserva las 41 pruebas originales de la evaluación inicial y los 15 casos adicionales de caracterización sin alterar sus aserciones. La actualización v5 se añade como anexo: registra los 15 escenarios SEG, seis regresiones RUT previas y cuatro pruebas independientes de compatibilidad; los resultados históricos no se sobrescriben.
 
 | ID | Nombre de prueba | Tipo | Requisito/historia | Objetivo | Datos de entrada | Procedimiento | Resultado esperado | Resultado obtenido | Estado | Evidencia | Incidencia |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -64,5 +64,44 @@ La matriz incluye las 41 pruebas originales sin cambios y los 15 casos nuevos. P
 ## Requisitos originales y criterios adicionales
 
 - **Originales:** RF02 solo define regularidad para reserva asistida; las secciones 17–18 de AGENTS.md y CP06 especifican concurrencia; AGENTS.md §26 define CSRF. Las pruebas correspondientes se trazan a esos requisitos.
-- **Criterios aportados para Eval. 2:** formato/módulo 11/canonicalización de RUT, bloqueo por IP exactamente a tres fallos y 60 minutos, y regularidad para reserva directa. No están todos cuantificados o descritos en `specs/001-reserva-salas/spec.md`; no se presentan como requisito original confirmado.
+- **Criterios aportados para Eval. 2:** formato/módulo 11/canonicalización de RUT y regularidad para reserva directa. INC-004 tiene cambio de requerimiento documentado en `reports/requirements-change-log.md`; el criterio vigente bloquea la pareja usuario+IP.
 - **Observacionales sin regla normativa:** E2-04 (normalización K/k) y E2-07 (reservas futuras confirmadas al desactivar sala).
+
+## Anexo v5 — trazabilidad de seguridad y regresión RUT
+
+Las 81 pruebas de `reports/test-run-v5.log` se ejecutaron contra PostgreSQL 16 aislado. Las filas de este anexo describen los 25 casos incorporados fuera de las 56 pruebas históricas; los seis casos RUT marcados `REG` ya existían en la ejecución v4. Los fallos de pruebas antiguas se mantienen en el informe y no se reemplazan por los resultados nuevos.
+
+| ID | Prueba | Requisito | Resultado esperado | Resultado observado | Estado | Evidencia |
+|---|---|---|---|---|---|---|
+| SEG-01 | `test_seg01_valid_credentials_sign_in` | RF01/CP02 | Credenciales válidas inician sesión. | Redirección al panel; usuario autenticado. | Aprobada | `reports/test-run-v5.log` |
+| SEG-02 | `test_seg02_first_incorrect_attempt_is_recorded_without_lockout` | RF01/CP02 | Primer fallo se registra sin bloquear. | Un intento almacenado; respuesta de credenciales incorrectas, no bloqueo. | Aprobada | `reports/test-run-v5.log` |
+| SEG-03 | `test_seg03_second_incorrect_attempt_does_not_lock` | RF01/CP02 | Segundo fallo no bloquea la pareja. | Dos fallos contados; acceso aún no bloqueado. | Aprobada | `reports/test-run-v5.log` |
+| SEG-04 | `test_seg04_third_incorrect_attempt_locks_and_shows_clear_message` | RF01/CP02 | Tercer fallo activa HTTP 429 y comunica 60 minutos. | HTTP 429; plantilla indica bloqueo temporal tras tres intentos y espera de 60 minutos. | Aprobada | `reports/test-run-v5.log`; `reports/screenshots/desktop/20261128-205736-UI-AUTH-01-lockout-message.png` |
+| SEG-05 | `test_seg05_fourth_incorrect_attempt_remains_blocked` | RF01/CP02 | Intento adicional continúa bloqueado. | HTTP 429; bloqueo persistente. | Aprobada | `reports/test-run-v5.log` |
+| SEG-06 | `test_seg06_correct_password_is_rejected_during_lockout` | RF01/CP02 | Contraseña correcta no omite un bloqueo activo. | HTTP 429 y sin sesión autenticada. | Aprobada | `reports/test-run-v5.log` |
+| SEG-07 | `test_seg07_another_student_can_sign_in_from_same_ip` | RF01/CP02 | Otra cuenta alumno de la IP conserva acceso. | Inicio de sesión aprobado desde la misma IP. | Aprobada | `reports/test-run-v5.log`; `reports/screenshots/desktop/20261128-205736-UI-AUTH-02-ui_student_assisted-same-ip.png` |
+| SEG-08 | `test_seg08_secretariat_can_sign_in_from_same_ip` | RF01/CP02 | Secretaría de la IP conserva acceso. | Inicio de sesión aprobado desde la misma IP. | Aprobada | `reports/test-run-v5.log`; `reports/screenshots/desktop/20261128-205736-UI-AUTH-02-ui_secretaria-same-ip.png` |
+| SEG-09 | `test_seg09_administrator_can_sign_in_from_same_ip` | RF01/CP02 | Administración de la IP conserva acceso. | Inicio de sesión aprobado desde la misma IP. | Aprobada | `reports/test-run-v5.log`; `reports/screenshots/desktop/20261128-205736-UI-AUTH-02-ui_admin-same-ip.png` |
+| SEG-10 | `test_seg10_same_user_can_sign_in_from_a_different_ip` | RF01/CP02 | Mismo usuario puede autenticarse desde otra IP. | Sesión autorizada desde otra IP. | Aprobada | `reports/test-run-v5.log` |
+| SEG-11 | `test_seg11_pair_remains_locked_before_sixty_minutes` | RF01/CP02 | Pareja bloqueada antes de cumplir 60 minutos. | Intento simulado a 59:59 fue rechazado con HTTP 429. | Aprobada | `reports/test-run-v5.log` |
+| SEG-12 | `test_seg12_pair_unlocks_after_sixty_minutes` | RF01/CP02 | Acceso vuelve tras expirar 60 minutos. | Intento simulado a 60:01 permitió iniciar sesión. | Aprobada | `reports/test-run-v5.log` |
+| SEG-13 | `test_seg13_success_resets_consecutive_failure_counter` | RF01/CP02 | Inicio exitoso antes de bloqueo borra intentos consecutivos. | Registro de intentos reiniciado; nueva secuencia sólo bloquea al tercer fallo. | Aprobada | `reports/test-run-v5.log` |
+| SEG-14 | `test_seg14_attempt_and_lockout_logs_do_not_store_passwords` | RF01/CP02; protección de datos | Fallos y bloqueo quedan registrados sin contraseña. | AccessAttempt/AccessFailureLog presentes; contraseñas ausentes de los datos guardados. | Aprobada | `reports/test-run-v5.log` |
+| SEG-15 | `test_seg15_client_forwarded_ip_headers_cannot_evade_lockout` | RF01/CP02; IP confiable | X-Forwarded-For enviado por cliente no cambia la clave de bloqueo. | Tres valores falsificados no alteraron `REMOTE_ADDR`; cuarto intento bloqueado. | Aprobada | `reports/test-run-v5.log` |
+| RUT-REG-01 | `test_model_full_clean_requires_and_normalizes_student_rut` | INC-002; RUT obligatorio y K canónica | `full_clean()` exige RUT y guarda K en mayúscula. | Validación de modelo aprobada. | Aprobada | `reports/test-run-v5.log` |
+| RUT-REG-02 | `test_registration_rejects_empty_format_bad_digit_and_invalid_characters` | INC-002; formato y módulo 11 | Alta rechaza vacío, formato incorrecto, DV inválido y caracteres no válidos. | Entradas inválidas rechazadas. | Aprobada | `reports/test-run-v5.log` |
+| RUT-REG-03 | `test_registration_normalizes_lowercase_k_and_persists_canonical_rut` | INC-002; normalización | `k` se persiste como `K`. | Alumno guardado con RUT canónico. | Aprobada | `reports/test-run-v5.log` |
+| RUT-REG-04 | `test_registration_rejects_duplicate_of_legacy_dotted_rut` | INC-002; integridad de legado | Equivalente con puntos no crea duplicado. | Alta duplicada rechazada sobre dato legado ficticio. | Aprobada | `reports/test-run-v5.log` |
+| RUT-REG-05 | `test_editing_student_saves_normalized_rut` | INC-002; edición | Edición valida y normaliza RUT. | Edición válida guardada en forma canónica. | Aprobada | `reports/test-run-v5.log` |
+| RUT-REG-06 | `test_assisted_reservation_finds_legacy_dotted_rut_using_canonical_input` | INC-002; reserva asistida | Búsqueda canónica encuentra RUT legado. | Alumno legado ficticio localizado para reserva asistida. | Aprobada | `reports/test-run-v5.log` |
+| RUT-COMP-01 | `test_user_creation_still_requires_a_valid_explicit_password` | RF16; INC-002 | Contraseña vacía/débil rechazada; contraseña robusta y RUT válido aceptados. | Las validaciones y alta válida aprobaron. | Aprobada | `reports/test-run-v5.log` |
+| RUT-COMP-02 | `test_administrator_can_create_and_role_accounts_can_log_in` | RF16; INC-002 | Administración crea cuentas con RUT válidos y cada rol inicia sesión con permisos correspondientes. | Alumno, Secretaría y Administración creados y autenticados con fixture canónica. | Aprobada | `reports/test-run-v5.log` |
+| RUT-COMP-03 | `test_student_rut_cannot_be_changed_to_invalid_value` | INC-002; edición segura | Edición inválida se rechaza y conserva dato previo. | DV incorrecto rechazado; RUT anterior intacto. | Aprobada | `reports/test-run-v5.log` |
+| RUT-COMP-04 | `test_secretariat_permissions_remain_restricted_with_valid_rut_fixtures` | RF16; permisos | Secretaría no administra usuarios ni salas. | Mutaciones no autorizadas rechazadas; datos intactos. | Aprobada | `reports/test-run-v5.log` |
+
+### Reconciliación de casos históricos afectados
+
+- **E2-11:** el resultado histórico conserva su expectativa global por IP y falla bajo la pareja usuario+IP. El requerimiento fue reemplazado; SEG-04–SEG-10 validan el criterio vigente.
+- **E2-04 y dos pruebas originales de alta:** fallan porque esperan conservar `k` minúscula, duplicar una identidad o aceptar RUT con puntos. Las aserciones no se modificaron; RUT-REG-02/03 y RUT-COMP-01/02 prueban requisitos actuales con valores ficticios válidos.
+- **E2-08:** continúa fallida como oportunidad preventiva INC-003; no se modificó.
+- **E2-10:** aprobada en esta ejecución PostgreSQL 16; en la anterior SQLite se omitió por falta de bloqueo de filas.

@@ -45,7 +45,7 @@ Aplicación móvil nativa; integración obligatoria con sistema académico exist
 Usuario/Perfil, Alumno, Sala, Reserva y Auditoría. Se pueden separar o extender si existe justificación y se actualiza la documentación.
 
 ## 7. Seguridad
-Django Auth, autorización por rol, CSRF, validación de entradas, protección de datos, contraseñas gestionadas por Django con mínimo de 8 caracteres y mayúscula, minúscula, número y carácter especial, bloqueo temporal ante intentos fallidos, secretos fuera del repositorio y auditoría de acciones sensibles.
+Django Auth, autorización por rol, CSRF, validación de entradas, protección de datos, contraseñas gestionadas por Django con mínimo de 8 caracteres y mayúscula, minúscula, número y carácter especial, bloqueo temporal de la combinación de nombre de usuario y dirección IP durante 60 minutos después de tres intentos fallidos consecutivos, secretos fuera del repositorio y auditoría de acciones sensibles.
 
 ## 8. UX
 Interfaz clara, responsive, consistente, con mensajes de error comprensibles y acciones según rol.
@@ -60,7 +60,7 @@ Una reserva inválida debe rechazarse indicando la causa.
 ## 10. Pruebas
 Casos de prueba:
 - CP01 inicio de sesión correcto.
-- CP02 límite de intentos fallidos y bloqueo temporal.
+- CP02: después de tres intentos fallidos consecutivos, bloquear durante 60 minutos la combinación exacta de nombre de usuario y dirección IP; otros usuarios en la misma IP y el mismo usuario desde otra IP no quedan bloqueados por esa combinación. Un inicio de sesión correcto previo al bloqueo reinicia el contador. Los encabezados de IP aportados por el cliente no se consideran fuente confiable.
 - CP03 consulta de disponibilidad.
 - CP04 reserva válida.
 - CP05 capacidad máxima.
@@ -83,3 +83,13 @@ Casos de prueba:
 - CP22 consulta de reportes e indicadores, añadido sin renumerar los casos existentes.
 
 Los resultados se completan únicamente después de ejecutar cada caso. CP06 requiere una base PostgreSQL y solicitudes concurrentes; una prueba secuencial con SQLite no acredita concurrencia.
+
+### Criterios de aceptación para autenticación
+
+- El tercer fallo consecutivo para la misma combinación de usuario e IP activa el bloqueo; intentos adicionales, incluso con contraseña correcta, reciben la respuesta de bloqueo mientras siga vigente.
+- Al cumplirse 60 minutos, la combinación puede volver a autenticarse.
+- Una autenticación correcta cuando no existe bloqueo activo reinicia los intentos fallidos consecutivos.
+- Otro usuario desde la misma IP y el usuario afectado desde una IP distinta conservan acceso, siempre que sus credenciales sean válidas.
+- Las credenciales y contraseñas no se escriben en registros de intentos ni de bloqueo.
+- La dirección remota se obtiene únicamente de `REMOTE_ADDR`; no se confía en cabeceras de reenvío suministradas por el cliente. La infraestructura de producción debe confirmar que el proxy de confianza entrega una dirección remota adecuada y que no existe acceso directo alternativo a la aplicación.
+- No se aplica un bloqueo general de una dirección IP ni de una red institucional.

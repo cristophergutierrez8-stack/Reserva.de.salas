@@ -1,6 +1,6 @@
 # Registro de incidencias — Evaluación N.º 2
 
-No se implementaron correcciones funcionales. Las incidencias nuevas quedan pendientes. Las diferencias contra criterios propuestos se distinguen de incumplimientos de requisitos originales.
+INC-002 fue corregida previamente y verificada de nuevo en esta rama. INC-004 fue corregida en `fix/authentication-lockout` y las pruebas SEG-01 a SEG-15 aprobaron en PostgreSQL 16 aislado. Los resultados históricos y las pruebas originales se conservaron; los criterios reemplazados se distinguen de incumplimientos vigentes.
 
 ## Historial
 
@@ -11,15 +11,15 @@ No se implementaron correcciones funcionales. Las incidencias nuevas quedan pend
 ### INC-002 — Alta y validación de RUT
 
 - **Casos:** E2-01, E2-02, E2-03, E2-05.
-- **Descripción:** El alta acepta RUT vacío, formato con puntos, dígito verificador incorrecto y/o representaciones duplicadas cuando los casos asociados fallan.
-- **Resultado esperado:** Validar el formato/dígito según los criterios adicionales y evitar duplicados equivalentes.
-- **Resultado obtenido:** E2-01: AssertionError: <User: Eval Dos - Alumno> is not None : Registration accepted an empty RUT (HTTP 302).; E2-02: AssertionError: <User: Eval Dos (10.000.013-K) - Alumno> is not None : Non-canonical dotted RUT was accepted (HTTP 302).; E2-03: AssertionError: <User: Eval Dos (12345678-4) - Alumno> is not None : RUT with incorrect module-11 digit was accepted (HTTP 302).; E2-05: AssertionError: <User: Eval Dos (12.345.678-5) - Alumno> is not None : Equivalent formatted RUT was stored a second time (HTTP 302).
+- **Descripción:** La evaluación inicial observó aceptación de RUT vacío, formato con puntos, dígito incorrecto y duplicados equivalentes.
+- **Resultado esperado:** RUT obligatorio para alumnos, canónico sin puntos y con guion, módulo 11, K mayúscula y unicidad semántica; búsqueda asistida compatible con registros heredados.
+- **Resultado obtenido:** La regresión independiente INC-002 y la interfaz v4 aprobaron. En la ejecución completa v5 aprobaron las 6 regresiones previas de RUT y las 4 pruebas nuevas de compatibilidad; persistieron fallos en tres pruebas históricas cuya expectativa acepta formatos o duplicados ahora rechazados.
 - **Severidad:** Media.
 - **Prioridad:** Alta.
-- **Posible causa:** User.rut es un CharField opcional con unicidad textual; UserAdminForm no aplica validador de formato, módulo 11 ni canonicalización.
-- **Propuesta de solución:** Confirmar el formato institucional y añadir validación/canonicalización y unicidad semántica. No implementado.
-- **Estado:** Pendiente de corrección/autorización.
-- **Evidencia:** `reports/test-run-v3.log`; casos `users.test_eval2_validation.UserValidationEvaluationTests.test_eval2_01_rejects_empty_rut_on_student_registration`, `users.test_eval2_validation.UserValidationEvaluationTests.test_eval2_02_accepts_canonical_rut_and_rejects_dots`, `users.test_eval2_validation.UserValidationEvaluationTests.test_eval2_03_validates_rut_check_digit_with_modulo_11`, `users.test_eval2_validation.UserValidationEvaluationTests.test_eval2_05_rejects_duplicate_rut_with_different_format`.
+- **Causa identificada:** las validaciones anteriores de formulario no normalizaban ni verificaban el dígito; unicidad de campo sólo compara cadenas almacenadas.
+- **Solución:** validación en backend, normalización, control de duplicados equivalentes y compatibilidad en búsqueda asistida; sin transformación masiva de datos.
+- **Estado:** Corregida y verificada. La suite histórica mantiene sus aserciones; sus fallos por expectativas reemplazadas se reportan, no se reescriben.
+- **Evidencia:** `reports/test-report-v4.md`, `reports/test-run-v4.log`, `reports/test-report-v5.md`, `reports/test-run-v5.log`, `reports/ui-test-report-v4.md` y `reports/screenshots/desktop/20261128-inc002-before-rut-user-form.png`.
 
 ### INC-003 — Oportunidad preventiva: reserva directa
 
@@ -38,19 +38,19 @@ No se implementaron correcciones funcionales. Las incidencias nuevas quedan pend
 ### INC-004 — Bloqueo de autenticación
 
 - **Casos:** E2-11, E2-12.
-- **Descripción:** El comportamiento/configuración observados no coinciden con el criterio adicional de bloqueo por IP tras tres intentos y duración de 60 minutos.
-- **Resultado esperado:** Tres fallos por IP y un enfriamiento de 60 minutos, según criterio adicional Eval. 2.
-- **Resultado obtenido:** E2-11: AssertionError: 302 != 429 : Expected IP lockout after 3 failed attempts; got HTTP 302.; E2-12: AssertionError: datetime.timedelta(seconds=900) != datetime.timedelta(seconds=3600) : Configured lockout duration is datetime.timedelta(seconds=900), not 60 minutes.
+- **Descripción:** La configuración inicial usaba cinco fallos y 15 minutos. El criterio anterior de evaluación aplicaba bloqueo global por IP, con riesgo de afectar a otros usuarios de redes institucionales compartidas.
+- **Requerimiento vigente:** bloquear durante 60 minutos sólo la combinación de nombre de usuario e IP después de tres fallos consecutivos; no bloquear otras cuentas por compartir IP.
+- **Resultado obtenido:** 15/15 pruebas SEG aprobaron en PostgreSQL 16. Se comprobaron respuesta 429 tras el tercer fallo, rechazo de contraseña correcta durante el bloqueo, vencimiento controlado, reinicio tras éxito, aislamiento de roles y resistencia a X-Forwarded-For falsificado.
 - **Severidad:** Media.
 - **Prioridad:** Alta.
-- **Posible causa:** La configuración actual de Axes establece límite 5, enfriamiento 15 minutos y parámetros username + ip_address; la especificación versionada solo dice bloqueo temporal sin cuantificarlo.
-- **Propuesta de solución:** Confirmar el requisito original y luego ajustar la política efectiva de Axes. No implementado.
-- **Estado:** Pendiente de corrección/autorización.
-- **Evidencia:** `reports/test-run-v3.log`; casos `users.test_eval2_security.AuthenticationPolicyEvaluationTests.test_eval2_11_blocks_ip_after_three_failed_logins`, `users.test_eval2_security.AuthenticationPolicyEvaluationTests.test_eval2_12_lockout_duration_is_sixty_minutes`.
+- **Causa identificada:** limit 5, enfriamiento 15 minutos y parámetros no agrupados en la configuración previa.
+- **Solución:** Axes 8.3.1 configurado con límite 3, 60 minutos, parámetros agrupados `[['username', 'ip_address']]`, reset tras éxito y log de fallos habilitado; se añadió una plantilla de bloqueo clara.
+- **Estado:** Corregida según requerimiento actualizado; pruebas independientes SEG-01–SEG-15 aprobadas. E2-11 sigue apareciendo como fallo en la suite por su antigua expectativa de bloqueo global por IP y queda marcada como histórica/reemplazada, no como incumplimiento del criterio vigente. E2-12 aprueba.
+- **Evidencia:** `reports/test-report-v5.md`, `reports/test-run-v5.log`, `reports/authentication-improvement-report.md`, `reports/ui-test-report-v4.md` y capturas `UI-AUTH-01`/`UI-AUTH-02`.
 
 ## Nota sobre criterios pendientes de confirmación
 
-RF02 y AGENTS.md §16 limitan expresamente la verificación de alumno regular al flujo asistido. El resultado de E2-08 se informa contra el criterio adicional de Eval. 2, sin declarar que infringe el requisito original. La especificación versionada describe el bloqueo como temporal, pero no fija tres intentos ni 60 minutos; E2-11/E2-12 se contrastan con el criterio entregado en esta evaluación.
+RF02 y AGENTS.md §16 limitan expresamente la verificación de alumno regular al flujo asistido. El resultado de E2-08 se informa contra el criterio adicional de Eval. 2, sin declarar que infringe el requisito original. La especificación y criterios de aceptación fueron actualizados para registrar el cambio del alcance IP-global a la combinación usuario+IP. El historial anterior y los resultados E2-11/E2-12 no se sobrescriben; véase `reports/requirements-change-log.md`.
 
 ## Aclaración operativa de INC-003
 
