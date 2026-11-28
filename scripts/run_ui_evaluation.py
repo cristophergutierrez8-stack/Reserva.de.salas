@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
+import argparse
 import csv
+import hashlib
 import os
+import re
 import secrets
 import shutil
 import socket
@@ -13,6 +16,7 @@ from collections import Counter
 from datetime import date, datetime, timedelta
 from importlib.metadata import version as package_version
 from pathlib import Path
+from urllib.parse import urlparse
 from urllib.request import urlopen
 
 from playwright.sync_api import sync_playwright
@@ -22,6 +26,26 @@ ROOT = Path(__file__).resolve().parents[1]
 REPORTS = ROOT / "reports"
 SCREENSHOTS = REPORTS / "screenshots"
 SEED_SCRIPT = ROOT / "performance" / "seed_ui_data.py"
+BOOTSTRAP_ASSETS = ROOT / "tests" / "ui_assets" / "bootstrap-5.3.2"
+BOOTSTRAP_VERSION = "5.3.2"
+BOOTSTRAP_CSS_URL = (
+    "https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css"
+)
+BOOTSTRAP_JS_URL = (
+    "https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"
+)
+BOOTSTRAP_ASSET_FILES = {
+    BOOTSTRAP_CSS_URL: (
+        BOOTSTRAP_ASSETS / "bootstrap.min.css",
+        "text/css",
+        "3017df4a76db5f01c2b99b603d88b03106df13bcfe18e67b7c13c2341d3a67df",
+    ),
+    BOOTSTRAP_JS_URL: (
+        BOOTSTRAP_ASSETS / "bootstrap.bundle.min.js",
+        "text/javascript",
+        "82f64f62bb03c1bc1824b0f9c9e05f70dba33e146818e63cdf5c306c8cf3dedd",
+    ),
+}
 BASE_URL = "http://127.0.0.1:8001"
 PORT = 8001
 UI_TEST_PASSWORD = "UiEvaluation!2026"
@@ -295,6 +319,7 @@ PAGE_METRICS = r"""
         } : null,
         navbarBackground: navStyle ? navStyle.backgroundColor : "",
         bootstrapCssLoaded: getComputedStyle(document.body).boxSizing === "border-box",
+        bootstrapVersion: window.bootstrap?.Alert?.VERSION || null,
         brandFont: brand ? getComputedStyle(brand).fontFamily : "",
         bodyFont: bodyStyle.fontFamily,
         bodyColor: bodyStyle.color,
@@ -307,6 +332,84 @@ PAGE_METRICS = r"""
 def write_log(log, message):
     log.write(f"{message}\n")
     log.flush()
+
+
+def verify_bootstrap_asset_files():
+    hashes = {}
+    version_markers = {
+        "bootstrap.min.css": f"Bootstrap  v{BOOTSTRAP_VERSION}",
+        "bootstrap.bundle.min.js": f"Bootstrap v{BOOTSTRAP_VERSION}",
+    }
+    for path, _, expected_hash in BOOTSTRAP_ASSET_FILES.values():
+        if not path.is_file():
+            raise RuntimeError(f"Required official test asset is missing: {path}.")
+        content = path.read_bytes()
+        actual_hash = hashlib.sha256(content).hexdigest()
+        if actual_hash != expected_hash:
+            raise RuntimeError(f"Official test asset checksum mismatch: {path.name}.")
+        marker = version_markers[path.name]
+        if marker.encode("ascii") not in content[:512]:
+            raise RuntimeError(f"Unexpected Bootstrap version banner in {path.name}.")
+        hashes[path.name] = actual_hash
+    return hashes
+
+
+def install_bootstrap_interception(page, log):
+    context = page.context
+    asset_urls = set(BOOTSTRAP_ASSET_FILES)
+    for url, (path, content_type, _) in BOOTSTRAP_ASSET_FILES.items():
+        def fulfill(route, requested_url=url, local_path=path, media_type=content_type):
+            write_log(
+                log,
+                f"INTERCEPT {requested_url} -> {local_path.relative_to(ROOT)} "
+                f"({local_path.stat().st_size} bytes)",
+            )
+            route.fulfill(
+                path=str(local_path),
+                status=200,
+                content_type=media_type,
+            )
+
+        context.route(url, fulfill)
+
+    def record_response(response):
+        if response.url in asset_urls:
+            write_log(log, f"BOOTSTRAP_RESPONSE {response.status} {response.url}")
+
+    context.on("response", record_response)
+
+    def record_failed_request(request):
+        if request.url in asset_urls:
+            write_log(log, f"BOOTSTRAP_REQUEST_FAILED {request.url}: {request.failure}")
+        elif request.url.startswith("https://"):
+            write_log(log, f"EXTERNAL_REQUEST_FAILED {request.url}: {request.failure}")
+
+    context.on("requestfailed", record_failed_request)
+
+
+def verify_bootstrap_page(page, log):
+    state = page.evaluate(
+        """() => ({
+            version: window.bootstrap?.Alert?.VERSION || null,
+            cssBoxSizing: getComputedStyle(document.body).boxSizing,
+            cssHrefLoaded: [...document.styleSheets].some((sheet) =>
+                sheet.href === "https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css"
+            )
+        })"""
+    )
+    if state["version"] != BOOTSTRAP_VERSION:
+        raise AssertionError(
+            f"Bootstrap JavaScript version was {state['version']!r}, "
+            f"expected {BOOTSTRAP_VERSION}."
+        )
+    if state["cssBoxSizing"] != "border-box" or not state["cssHrefLoaded"]:
+        raise AssertionError("Bootstrap CSS did not load from the intercepted test asset.")
+    write_log(
+        log,
+        f"BOOTSTRAP_VERIFIED css=200 js=200 version={state['version']} "
+        f"box-sizing={state['cssBoxSizing']}",
+    )
+    return state
 
 
 def run_command(command, env, log, label, input_text=None):
@@ -416,11 +519,13 @@ def run_ui_case(browser, log, results, case_id, name, role, expected, action,
                 run_stamp):
     started = time.monotonic()
     page = browser.new_page(viewport={"width": 1920, "height": 1080})
+    install_bootstrap_interception(page, log)
     page.set_default_timeout(10000)
     page.set_default_navigation_timeout(20000)
     evidence = ""
     try:
         obtained, evidence = action(page)
+        verify_bootstrap_page(page, log)
         status = "Aprobada"
     except AssertionError as error:
         obtained = str(error)
@@ -685,6 +790,7 @@ def capture_responsive(browser, log, results, run_stamp):
         folder = SCREENSHOTS / device
         folder.mkdir(parents=True, exist_ok=True)
         page = browser.new_page(viewport={"width": width, "height": height})
+        install_bootstrap_interception(page, log)
         page.set_default_timeout(10000)
         page.set_default_navigation_timeout(20000)
         menu_started = time.monotonic()
@@ -695,6 +801,7 @@ def capture_responsive(browser, log, results, run_stamp):
 
             login(page, "ui_student")
             goto(page, "/dashboard/")
+            verify_bootstrap_page(page, log)
             page.keyboard.press("Tab")
             keyboard_focus_ok = page.evaluate(
                 """() => {
@@ -861,13 +968,16 @@ def capture_responsive(browser, log, results, run_stamp):
 
         for role, specs in page_specs.items():
             role_page = browser.new_page(viewport={"width": width, "height": height})
+            install_bootstrap_interception(role_page, log)
             role_page.set_default_timeout(10000)
             role_page.set_default_navigation_timeout(20000)
             try:
                 login(role_page, account_for_role[role])
+                verify_bootstrap_page(role_page, log)
                 for screenshot_name, path in specs:
                     try:
                         goto(role_page, path)
+                        verify_bootstrap_page(role_page, log)
                         image = screenshot(role_page, device, screenshot_name, run_stamp)
                         metrics = role_page.evaluate(PAGE_METRICS)
                         metrics.update(
@@ -1071,7 +1181,130 @@ def build_reconciliation():
     ]
 
 
-def render_ui_report(results, screenshots, start, duration, browser_version, infrastructure_error):
+def load_previous_ui_run():
+    results_path = REPORTS / "ui-test-results.csv"
+    report_path = REPORTS / "ui-test-report.md"
+    if not results_path.is_file() or not report_path.is_file():
+        raise RuntimeError("Original UI evidence is required for the v2 comparison.")
+    with results_path.open(encoding="utf-8", newline="") as source:
+        rows = list(csv.DictReader(source))
+    report = report_path.read_text(encoding="utf-8")
+    duration_match = re.search(r"\*\*Duración total:\*\*\s*([0-9.]+)\s*s", report)
+    if not duration_match:
+        raise RuntimeError("Could not read the v1 run duration from its original report.")
+    screenshots_match = re.search(r"Capturas reales guardadas: \*\*(\d+)\*\*", report)
+    return {
+        "rows": rows,
+        "duration": float(duration_match.group(1)),
+        "screenshots": int(screenshots_match.group(1)) if screenshots_match else None,
+    }
+
+
+def failed_external_resources(log_path):
+    resources = set()
+    if not log_path.is_file():
+        return []
+    for line in log_path.read_text(encoding="utf-8").splitlines():
+        prefix = "EXTERNAL_REQUEST_FAILED "
+        if line.startswith(prefix):
+            url = line[len(prefix):].split(" ", 1)[0].rstrip(":")
+            resources.add(f"{urlparse(url).netloc}{urlparse(url).path}")
+    return sorted(resources)
+
+
+def result_counts(rows):
+    totals = Counter(row["status"] for row in rows)
+    executed = totals["Aprobada"] + totals["Fallida"] + totals["Error"]
+    planned = len(rows)
+    return {
+        "planned": planned,
+        "executed": executed,
+        "passed": totals["Aprobada"],
+        "failed": totals["Fallida"],
+        "errors": totals["Error"],
+        "omitted": totals["Omitida"],
+        "execution_rate": 100 * executed / planned if planned else 0,
+        "approval_rate": 100 * totals["Aprobada"] / executed if executed else 0,
+        "totals": totals,
+    }
+
+
+def add_previous_run_comparison(lines, previous, results, duration, screenshot_count):
+    old = result_counts(previous["rows"])
+    current = result_counts(results)
+    lines.extend(
+        [
+            "",
+            "## Comparación con la ejecución v1",
+            "",
+            "| Métrica | v1 | v2 | Cambio v2−v1 |",
+            "|---|---:|---:|---:|",
+        ]
+    )
+    metric_rows = [
+        ("Casos planificados", old["planned"], current["planned"], "count"),
+        ("Casos ejecutados", old["executed"], current["executed"], "count"),
+        ("Aprobadas", old["passed"], current["passed"], "count"),
+        ("Fallidas", old["failed"], current["failed"], "count"),
+        ("Errores", old["errors"], current["errors"], "count"),
+        ("Omitidas", old["omitted"], current["omitted"], "count"),
+        ("Ejecución", old["execution_rate"], current["execution_rate"], "percent"),
+        ("Aprobación sobre ejecutadas", old["approval_rate"], current["approval_rate"], "percent"),
+        ("Duración total (s)", previous["duration"], duration, "duration"),
+    ]
+    if previous["screenshots"] is not None:
+        metric_rows.append(
+            ("Capturas", previous["screenshots"], screenshot_count, "count")
+        )
+    for label, old_value, new_value, kind in metric_rows:
+        if kind == "percent":
+            old_text = f"{old_value:.2f}%"
+            new_text = f"{new_value:.2f}%"
+            delta = f"{new_value - old_value:+.2f} pp"
+        elif kind == "duration":
+            old_text = f"{old_value:.1f}"
+            new_text = f"{new_value:.1f}"
+            delta = f"{new_value - old_value:+.1f} s"
+        else:
+            old_text = str(old_value)
+            new_text = str(new_value)
+            delta = f"{new_value - old_value:+d}"
+        lines.append(f"| {label} | {old_text} | {new_text} | {delta} |")
+
+    previous_by_case = {row["case_id"]: row for row in previous["rows"]}
+    transitions = [
+        (row["case_id"], previous_by_case[row["case_id"]]["status"], row["status"])
+        for row in results
+        if row["case_id"] in previous_by_case
+        and previous_by_case[row["case_id"]]["status"] != row["status"]
+    ]
+    lines.extend(
+        [
+            "",
+            "### Cambios de estado por caso",
+            "",
+            "| ID | Estado v1 | Estado v2 |",
+            "|---|---|---|",
+        ]
+    )
+    if transitions:
+        lines.extend(f"| {case_id} | {old_status} | {new_status} |" for case_id, old_status, new_status in transitions)
+    else:
+        lines.append("| — | Sin cambios | Sin cambios |")
+
+
+def render_ui_report(
+    results,
+    screenshots,
+    start,
+    duration,
+    browser_version,
+    infrastructure_error,
+    results_filename="ui-test-results.csv",
+    previous_run=None,
+    bootstrap_hashes=None,
+    external_failures=None,
+):
     totals = Counter(row["status"] for row in results)
     planned = len(FUNCTIONAL_CASES) + len(VIEWPORTS) * len(RESPONSIVE_CASES)
     executed = totals["Aprobada"] + totals["Fallida"] + totals["Error"]
@@ -1091,6 +1324,10 @@ def render_ui_report(results, screenshots, start, duration, browser_version, inf
         "- **Aplicación:** local, `127.0.0.1:8001`; SQLite en archivo temporal aislado.",
         "- **Datos:** cuentas, RUT y salas ficticios; backend de correo en memoria; sin base de producción.",
         f"- **Entorno visual:** Python 3.12.10, Playwright {package_version('playwright')}, Google Chrome {browser_version}; `collectstatic` completado.",
+        f"- **Bootstrap:** versión {BOOTSTRAP_VERSION}; CSS y JavaScript originales desde `tests/ui_assets/bootstrap-5.3.2/`, servidos localmente al interceptar las URLs CDN exactas en Playwright.",
+        "- **Validación de Bootstrap:** ambas respuestas interceptadas como HTTP 200; banner JavaScript y API runtime verificados como 5.3.2; CSS verificado por `box-sizing: border-box`.",
+        "- **Procedencia:** archivos originales del tag oficial `twbs/bootstrap` v5.3.2; fuentes y hashes en `tests/ui_assets/bootstrap-5.3.2/PROVENANCE.md`.",
+        f"- **SHA-256:** CSS `{(bootstrap_hashes or {}).get('bootstrap.min.css', 'no verificado')}`; JavaScript `{(bootstrap_hashes or {}).get('bootstrap.bundle.min.js', 'no verificado')}`.",
         "- **Resoluciones:** 1920×1080, 1366×768, 768×1024 y 390×844; capturas a escala CSS.",
         "",
         "## Resumen",
@@ -1111,12 +1348,30 @@ def render_ui_report(results, screenshots, start, duration, browser_version, inf
         + ".",
         "",
         "La inspección es automatizada con navegador; no representa entrevistas, opiniones ni pruebas con usuarios reales. No se modificaron pruebas existentes ni código funcional.",
-        "",
-        "## Resultados por caso",
-        "",
-        "| ID | Prueba | Tipo | Relación | Objetivo | Datos de entrada | Procedimiento | Rol/resolución | Resultado esperado | Resultado obtenido | Estado | Incidencia | Evidencia |",
-        "|---|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
+    if previous_run:
+        add_previous_run_comparison(
+            lines, previous_run, results, duration, len(screenshots)
+        )
+        lines.extend(
+            [
+                "",
+                "## Resultados por caso",
+                "",
+                "| ID | Prueba | Tipo | Relación | Objetivo | Datos de entrada | Procedimiento | Rol/resolución | Resultado esperado | Resultado obtenido | Estado | Incidencia | Evidencia |",
+                "|---|---|---|---|---|---|---|---|---|---|---|---|---|",
+            ]
+        )
+    else:
+        lines.extend(
+            [
+                "",
+                "## Resultados por caso",
+                "",
+                "| ID | Prueba | Tipo | Relación | Objetivo | Datos de entrada | Procedimiento | Rol/resolución | Resultado esperado | Resultado obtenido | Estado | Incidencia | Evidencia |",
+                "|---|---|---|---|---|---|---|---|---|---|---|---|---|",
+            ]
+        )
     for row in results:
         lines.append(
             "| {case_id} | {name} | {test_type} | {related_requirement} | {objective} | "
@@ -1162,12 +1417,23 @@ def render_ui_report(results, screenshots, start, duration, browser_version, inf
                 if any(row["incident"] == "LIM-UI-CDN" for row in results)
                 else []
             ),
-            "- El archivo `reports/ui-test-results.csv` conserva los resultados individuales y rutas de evidencia. Las capturas son de las páginas locales con datos ficticios.",
+            f"- El archivo `reports/{results_filename}` conserva los resultados individuales y rutas de evidencia. Las capturas son de las páginas locales con datos ficticios.",
             "- El plan manual adjunto está preparado para usuarios reales; no se ejecutó en esta evaluación.",
         ]
     )
     if infrastructure_error:
         lines.extend(["", f"**Limitación de ejecución:** {infrastructure_error}"])
+    if external_failures:
+        lines.extend(
+            [
+                "",
+                "## Otros recursos externos no disponibles",
+                "",
+                "El runner interceptó únicamente los dos archivos Bootstrap solicitados. No sustituyó otras dependencias externas; sus fallos se conservan como limitación ambiental y no se reportan como defectos funcionales.",
+                "",
+                *[f"- `{resource}`" for resource in external_failures],
+            ]
+        )
     return "\n".join(lines) + "\n"
 
 
@@ -1389,14 +1655,22 @@ def planned_case_rows(results, reason):
 
 
 def main():
+    parser = argparse.ArgumentParser(description="Run isolated Playwright UI evaluation.")
+    parser.add_argument("--version", choices=("v2",), help="Write versioned v2 evidence without replacing v1.")
+    args = parser.parse_args()
+    suffix = f"-{args.version}" if args.version else ""
+    previous_run = load_previous_ui_run() if args.version == "v2" else None
     REPORTS.mkdir(exist_ok=True)
     run_stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     start = datetime.now().astimezone().isoformat(timespec="seconds")
     started = time.monotonic()
-    log_path = REPORTS / "ui-test-run.log"
+    log_path = REPORTS / f"ui-test-run{suffix}.log"
+    results_path = REPORTS / f"ui-test-results{suffix}.csv"
+    report_path = REPORTS / f"ui-test-report{suffix}.md"
     results = []
     screenshots = []
     infrastructure_error = ""
+    bootstrap_hashes = {}
     browser = None
     server = None
     chrome_path = shutil.which("google-chrome") or shutil.which("google-chrome-stable")
@@ -1407,11 +1681,26 @@ def main():
         write_log(log, f"Started: {start}")
         write_log(log, f"Python: {sys.version.split()[0]}; Playwright: {package_version('playwright')}")
         write_log(log, f"Target: {BASE_URL}; Chrome executable: {chrome_path}")
+        write_log(log, f"Run version: {args.version or 'default'}; report: {report_path.name}")
+        if previous_run:
+            baseline = result_counts(previous_run["rows"])
+            write_log(
+                log,
+                f"V1 baseline: {baseline['planned']} planned; {baseline['passed']} passed; "
+                f"{baseline['failed']} failed; {baseline['errors']} errors; "
+                f"{baseline['omitted']} omitted; duration={previous_run['duration']:.1f}s.",
+            )
         try:
             if sys.version_info[:3] != (3, 12, 10):
                 raise RuntimeError(f"Expected Python 3.12.10, found {sys.version.split()[0]}.")
             if not chrome_path:
                 raise RuntimeError("Google Chrome executable was not found.")
+            bootstrap_hashes = verify_bootstrap_asset_files()
+            write_log(
+                log,
+                f"Bootstrap official source: twbs/bootstrap v{BOOTSTRAP_VERSION}; "
+                f"SHA256={bootstrap_hashes}",
+            )
             check_port_available(PORT)
 
             with tempfile.TemporaryDirectory(prefix="reserva-ui-eval-") as temp_dir:
@@ -1519,25 +1808,35 @@ def main():
         if infrastructure_error:
             planned_case_rows(results, infrastructure_error)
 
-        with (REPORTS / "ui-test-results.csv").open("w", encoding="utf-8", newline="") as output:
+        with results_path.open("w", encoding="utf-8", newline="") as output:
             writer = csv.DictWriter(output, fieldnames=CSV_FIELDS, lineterminator="\n")
             writer.writeheader()
             writer.writerows(results)
 
         duration = time.monotonic() - started
         report = render_ui_report(
-            results, screenshots, start, duration, browser_version, infrastructure_error
+            results,
+            screenshots,
+            start,
+            duration,
+            browser_version,
+            infrastructure_error,
+            results_filename=results_path.name,
+            previous_run=previous_run,
+            bootstrap_hashes=bootstrap_hashes,
+            external_failures=failed_external_resources(log_path),
         )
-        (REPORTS / "ui-test-report.md").write_text(report, encoding="utf-8")
-        (REPORTS / "usability-report.md").write_text(
-            render_usability_report(results), encoding="utf-8"
-        )
-        (REPORTS / "manual-test-plan.md").write_text(
-            render_manual_plan(), encoding="utf-8"
-        )
-        (REPORTS / "ui-incidents.md").write_text(
-            render_incidents(results), encoding="utf-8"
-        )
+        report_path.write_text(report, encoding="utf-8")
+        if not args.version:
+            (REPORTS / "usability-report.md").write_text(
+                render_usability_report(results), encoding="utf-8"
+            )
+            (REPORTS / "manual-test-plan.md").write_text(
+                render_manual_plan(), encoding="utf-8"
+            )
+            (REPORTS / "ui-incidents.md").write_text(
+                render_incidents(results), encoding="utf-8"
+            )
         write_log(log, f"Finished: {datetime.now().astimezone().isoformat(timespec='seconds')}")
         write_log(log, f"Total duration: {duration:.1f}s")
         status_counts = Counter(row["status"] for row in results)
@@ -1545,7 +1844,11 @@ def main():
             log,
             f"Case outcomes: {dict(status_counts)}; planned records: {len(results)}",
         )
-        write_log(log, f"Reports written under {REPORTS.relative_to(ROOT)}")
+        write_log(
+            log,
+            f"Reports written: {report_path.relative_to(ROOT)}, "
+            f"{results_path.relative_to(ROOT)}, {log_path.relative_to(ROOT)}",
+        )
 
     totals = Counter(row["status"] for row in results)
     print(
