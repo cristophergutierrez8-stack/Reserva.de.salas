@@ -2,6 +2,8 @@ from django import forms
 from rooms.models import Room
 from reservations.models import Reservation
 from datetime import date, datetime, timedelta
+from django.core.exceptions import ValidationError
+from users.rut import normalize_rut
 
 
 class AvailabilityFilterForm(forms.Form):
@@ -68,3 +70,9 @@ class AssistedReservationForm(ReservationForm):
             'required': True
         })
     )
+
+    def clean_rut(self):
+        try:
+            return normalize_rut(self.cleaned_data.get('rut'), allow_dots=True)
+        except ValidationError as error:
+            raise forms.ValidationError(error.messages) from error

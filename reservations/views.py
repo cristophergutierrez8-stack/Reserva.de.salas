@@ -13,6 +13,7 @@ from reservations.services import (
     cancel_reservation,
     register_noshow
 )
+from users.rut import rut_identity
 
 
 @login_required
@@ -105,7 +106,7 @@ def assisted_reservation_view(request):
     if request.method == 'POST':
         form = AssistedReservationForm(request.POST)
         if form.is_valid():
-            rut = form.cleaned_data['rut'].strip()
+            rut = form.cleaned_data['rut']
             room = form.cleaned_data['room']
             res_date = form.cleaned_data['date']
             start_time = form.cleaned_data['start_time']
@@ -113,11 +114,21 @@ def assisted_reservation_view(request):
             attendees_count = form.cleaned_data['attendees_count']
 
             # Validar existencia del alumno por RUT (RB02 / RF02)
-            try:
-                student = User.objects.get(rut=rut, role=User.Role.ALUMNO)
-            except User.DoesNotExist:
+            rut_key = rut_identity(rut)
+            matching_students = [
+                candidate
+                for candidate in User.objects.filter(
+                    role=User.Role.ALUMNO
+                ).only('id', 'rut', 'first_name', 'last_name', 'is_active', 'is_regular_student')
+                if rut_identity(candidate.rut) == rut_key
+            ]
+            if not matching_students:
                 messages.error(request, f"No se encontró ningún alumno registrado con el RUT '{rut}'.")
                 return render(request, 'reservations/assisted_reservation_form.html', {'form': form})
+            if len(matching_students) > 1:
+                messages.error(request, "Hay más de un alumno registrado con ese RUT. Se requiere revisar los registros.")
+                return render(request, 'reservations/assisted_reservation_form.html', {'form': form})
+            student = matching_students[0]
 
             # Validar que esté habilitado y tenga condición de alumno regular (RB02)
             if not student.is_active:

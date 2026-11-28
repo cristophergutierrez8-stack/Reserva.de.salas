@@ -14,9 +14,9 @@ users = {}
 for username, role, first_name, rut in [
     ("ui_admin", User.Role.ADMINISTRADOR, "Admin", None),
     ("ui_secretaria", User.Role.SECRETARIA, "Secretaria", None),
-    ("ui_student", User.Role.ALUMNO, "Alumno", "12000000-0"),
-    ("ui_student_assisted", User.Role.ALUMNO, "Beneficiario", "12000001-9"),
-    ("ui_noshow_student", User.Role.ALUMNO, "NoShow", "12000002-7"),
+    ("ui_student", User.Role.ALUMNO, "Alumno", "12000000-4"),
+    ("ui_student_assisted", User.Role.ALUMNO, "Beneficiario", "12.000.001-2"),
+    ("ui_noshow_student", User.Role.ALUMNO, "NoShow", "12000002-0"),
 ]:
     user, _ = User.objects.get_or_create(
         username=username,

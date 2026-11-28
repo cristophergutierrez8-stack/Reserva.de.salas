@@ -97,6 +97,12 @@ FUNCTIONAL_CASES = [
     ("UI-13", "Reportes", "Consultar indicadores de reservas"),
     ("UI-14", "Auditoría", "Consultar acciones administrativas registradas"),
 ]
+RUT_REGRESSION_CASES = [
+    ("UI-RUT-01", "Validación de RUT y mensajes"),
+    ("UI-RUT-02", "Registro de alumno con RUT canónico"),
+    ("UI-RUT-03", "Edición y normalización de RUT"),
+    ("UI-RUT-04", "Búsqueda asistida de RUT legado"),
+]
 CASE_DETAILS = {
     "UI-01": (
         "Solicitud UI, pruebas de interfaz: inicio y cierre de sesión",
@@ -137,7 +143,7 @@ CASE_DETAILS = {
     "UI-07": (
         "Solicitud UI, pruebas de interfaz: creación de reservas asistidas",
         "Comprobar que Secretaría pueda crear una reserva para el alumno ficticio.",
-        "Cuenta ui_secretaria; beneficiario ficticio de RUT 12000001-9; sala y horario futuros.",
+        "Cuenta ui_secretaria; beneficiario ficticio de RUT 12000001-2; sala y horario futuros.",
         "Abrir reserva asistida, identificar beneficiario, completar horario y enviar.",
     ),
     "UI-08": (
@@ -157,6 +163,30 @@ CASE_DETAILS = {
         "Crear y listar una cuenta de prueba desde el administrador.",
         "Cuenta ui_admin; usuario ficticio ui_extra y datos de prueba no personales.",
         "Abrir gestión de usuarios, crear la cuenta y revisar la lista y confirmación.",
+    ),
+    "UI-RUT-01": (
+        "INC-002; validación adicional de RUT",
+        "Comprobar texto de ayuda y mensajes para RUT vacío, formato incorrecto y dígito inválido.",
+        "Administrador ficticio; entradas vacía, con puntos y con dígito verificador incorrecto.",
+        "Enviar el formulario de alta de alumno con cada entrada inválida y comprobar el mensaje del servidor.",
+    ),
+    "UI-RUT-02": (
+        "INC-002; validación adicional de RUT",
+        "Registrar un alumno con RUT válido ingresado con k minúscula y verificar la forma canónica.",
+        "Cuenta ui_rut_created; RUT 10000013-k.",
+        "Crear el alumno y verificar que se guarde como 10000013-K.",
+    ),
+    "UI-RUT-03": (
+        "INC-002; validación adicional de RUT",
+        "Editar un alumno y verificar la normalización del RUT en el backend.",
+        "Alumno ficticio ui_rut_created; RUT 12345678-5.",
+        "Editar el RUT a través del panel administrativo y verificar el valor persistido canónico.",
+    ),
+    "UI-RUT-04": (
+        "INC-002; validación adicional de RUT",
+        "Comprobar que la reserva asistida encuentre un alumno legado con puntos.",
+        "Alumno ficticio cuyo RUT almacenado está como 12.000.001-2; búsqueda 12000001-2.",
+        "Enviar una reserva asistida con el formato canónico y verificar el alumno beneficiario.",
     ),
     "UI-11": (
         "Solicitud UI, pruebas de interfaz: administración de salas",
@@ -537,7 +567,12 @@ def run_ui_case(browser, log, results, case_id, name, role, expected, action,
     finally:
         page.close()
     add_result(
-        results, case_id, name, "Funcional", role, "1920x1080",
+        results,
+        case_id,
+        name,
+        "Regresión RUT" if case_id.startswith("UI-RUT-") else "Funcional",
+        role,
+        "1920x1080",
         expected, obtained, status, time.monotonic() - started, evidence,
     )
     write_log(log, f"{case_id} {status}: {obtained}")
@@ -617,7 +652,7 @@ def functional_actions(run_stamp):
     def assisted_reservation(page):
         login(page, "ui_secretaria")
         goto(page, "/reservas/asistida/")
-        page.locator("#id_rut").fill("12000001-9")
+        page.locator("#id_rut").fill("12000001-2")
         select_room(page, 2)
         booking_date = (date.today() + timedelta(days=6)).isoformat()
         page.locator("#id_date").fill(booking_date)
@@ -666,7 +701,7 @@ def functional_actions(run_stamp):
         page.get_by_role("link", name="Crear Nuevo Usuario").click()
         page.wait_for_url(f"{BASE_URL}/usuarios/nuevo/", timeout=10000)
         page.locator("#id_username").fill("ui_extra")
-        page.locator("#id_rut").fill("12000003-5")
+        page.locator("#id_rut").fill("12000003-9")
         page.locator("#id_first_name").fill("Cuenta")
         page.locator("#id_last_name").fill("Ficticia")
         page.locator("#id_email").fill("ui_extra@example.invalid")
@@ -754,6 +789,105 @@ def functional_actions(run_stamp):
         ("UI-12", "Gestión de inasistencias", "Secretaría", "Registrar No-Show y mostrar confirmación.", noshow),
         ("UI-13", "Reportes", "Administrador", "Mostrar indicadores y tablas de reportes.", reports),
         ("UI-14", "Auditoría", "Administrador", "Mostrar acciones administrativas recientes.", audit),
+    ]
+
+
+def rut_regression_actions(run_stamp):
+    def populate_user_form(page, username):
+        page.locator("#id_username").fill(username)
+        page.locator("#id_first_name").fill("Alumno")
+        page.locator("#id_last_name").fill("RUT")
+        page.locator("#id_email").fill(f"{username}@example.invalid")
+        page.locator("#id_role").select_option(value="ALUMNO")
+        page.locator("#id_password").fill("Vx9!Qz2mNp7K")
+        page.locator("#id_is_regular_student").check()
+        page.locator("#id_is_active").check()
+
+    def base_form(page, username):
+        login(page, "ui_admin")
+        goto(page, "/usuarios/nuevo/")
+        populate_user_form(page, username)
+
+    def validation_messages(page):
+        hint = "Ingrese el RUT sin puntos y con guion. Ejemplo: 12345678-5"
+        login(page, "ui_admin")
+        goto(page, "/usuarios/nuevo/")
+        if hint not in page.locator("main").inner_text():
+            raise AssertionError("The required RUT format hint was missing.")
+        expected_errors = [
+            ("", "El RUT es obligatorio para alumnos."),
+            ("12.345.678-5", "Formato de RUT inválido."),
+            ("12345678-4", "El dígito verificador del RUT no es válido."),
+            ("1234567X-5", "Formato de RUT inválido."),
+        ]
+        observed = []
+        for index, (rut, expected) in enumerate(expected_errors):
+            if index:
+                goto(page, "/usuarios/nuevo/")
+            populate_user_form(page, f"ui_rut_invalid_{index}")
+            page.locator("#id_rut").fill(rut)
+            page.locator('main form button[type="submit"]').click()
+            body = page.locator("main").inner_text()
+            if expected not in body:
+                raise AssertionError(
+                    f"Expected RUT error {expected!r} for {rut!r}; observed page text: {body!r}."
+                )
+            observed.append(f"{rut or '<vacío>'}: {expected}")
+        evidence = screenshot(page, "desktop", "UI-RUT-01-validation-errors", run_stamp)
+        return "Formato de ayuda presente; " + "; ".join(observed), evidence
+
+    def register_lowercase_k(page):
+        base_form(page, "ui_rut_created")
+        page.locator("#id_rut").fill("10000013-k")
+        page.locator('main form button[type="submit"]').click()
+        page.wait_for_url(f"{BASE_URL}/usuarios/", timeout=15000)
+        row = page.locator("tbody tr").filter(has_text="ui_rut_created")
+        if "10000013-K" not in row.inner_text():
+            raise AssertionError("Registered student RUT was not normalized to uppercase K.")
+        evidence = screenshot(page, "desktop", "UI-RUT-02-student-created", run_stamp)
+        return "Alumno registrado; el RUT ingresado como 10000013-k se guardó como 10000013-K.", evidence
+
+    def edit_student(page):
+        login(page, "ui_admin")
+        goto(page, "/usuarios/")
+        row = page.locator("tbody tr").filter(has_text="ui_rut_created")
+        row.get_by_role("link", name="Editar").click()
+        page.wait_for_url(re.compile(rf"{BASE_URL}/usuarios/\d+/editar/"), timeout=10000)
+        page.locator("#id_rut").fill("12345678-5")
+        page.locator('main form button[type="submit"]').click()
+        page.wait_for_url(f"{BASE_URL}/usuarios/", timeout=15000)
+        row = page.locator("tbody tr").filter(has_text="ui_rut_created")
+        if "12345678-5" not in row.inner_text():
+            raise AssertionError("Edited student RUT was not saved.")
+        evidence = screenshot(page, "desktop", "UI-RUT-03-student-edited", run_stamp)
+        return "Alumno editado; se guardó el RUT válido actualizado 12345678-5.", evidence
+
+    def assisted_legacy_lookup(page):
+        login(page, "ui_secretaria")
+        goto(page, "/reservas/asistida/")
+        page.locator("#id_rut").fill("12000001-2")
+        select_room(page, 2)
+        booking_date = (date.today() + timedelta(days=8)).isoformat()
+        page.locator("#id_date").fill(booking_date)
+        page.locator("#id_start_time").fill("12:00")
+        page.locator("#id_end_time").fill("13:00")
+        page.locator("#id_attendees_count").fill("1")
+        page.locator('main form button[type="submit"]').click()
+        page.wait_for_url(f"{BASE_URL}/reservas/mis-reservas/", timeout=15000)
+        body = page.locator("main").inner_text()
+        if "Beneficiario Prueba" not in body:
+            raise AssertionError("Canonical RUT did not find the legacy dotted student.")
+        evidence = screenshot(page, "desktop", "UI-RUT-04-assisted-legacy-lookup", run_stamp)
+        return (
+            f"RUT canónico encontró al alumno con formato legado y creó la reserva para {booking_date}.",
+            evidence,
+        )
+
+    return [
+        ("UI-RUT-01", "Validación de RUT y mensajes", "Administrador", "Mostrar instrucciones y errores específicos del RUT.", validation_messages),
+        ("UI-RUT-02", "Registro de alumno con RUT canónico", "Administrador", "Guardar un alumno con RUT canónico y K mayúscula.", register_lowercase_k),
+        ("UI-RUT-03", "Edición y normalización de RUT", "Administrador", "Editar un alumno y persistir un RUT válido.", edit_student),
+        ("UI-RUT-04", "Búsqueda asistida de RUT legado", "Secretaría", "Encontrar por RUT canónico un registro legado con puntos.", assisted_legacy_lookup),
     ]
 
 
@@ -1181,11 +1315,11 @@ def build_reconciliation():
     ]
 
 
-def load_previous_ui_run():
-    results_path = REPORTS / "ui-test-results.csv"
-    report_path = REPORTS / "ui-test-report.md"
+def load_previous_ui_run(version):
+    results_path = REPORTS / f"ui-test-results-{version}.csv" if version != "v1" else REPORTS / "ui-test-results.csv"
+    report_path = REPORTS / f"ui-test-report-{version}.md" if version != "v1" else REPORTS / "ui-test-report.md"
     if not results_path.is_file() or not report_path.is_file():
-        raise RuntimeError("Original UI evidence is required for the v2 comparison.")
+        raise RuntimeError(f"Original UI evidence for {version} is required for comparison.")
     with results_path.open(encoding="utf-8", newline="") as source:
         rows = list(csv.DictReader(source))
     report = report_path.read_text(encoding="utf-8")
@@ -1194,6 +1328,7 @@ def load_previous_ui_run():
         raise RuntimeError("Could not read the v1 run duration from its original report.")
     screenshots_match = re.search(r"Capturas reales guardadas: \*\*(\d+)\*\*", report)
     return {
+        "version": version,
         "rows": rows,
         "duration": float(duration_match.group(1)),
         "screenshots": int(screenshots_match.group(1)) if screenshots_match else None,
@@ -1235,9 +1370,9 @@ def add_previous_run_comparison(lines, previous, results, duration, screenshot_c
     lines.extend(
         [
             "",
-            "## Comparación con la ejecución v1",
+            f"## Comparación con la ejecución {previous['version']}",
             "",
-            "| Métrica | v1 | v2 | Cambio v2−v1 |",
+            f"| Métrica | {previous['version']} | v3 | Cambio v3−{previous['version']} |",
             "|---|---:|---:|---:|",
         ]
     )
@@ -1278,12 +1413,17 @@ def add_previous_run_comparison(lines, previous, results, duration, screenshot_c
         if row["case_id"] in previous_by_case
         and previous_by_case[row["case_id"]]["status"] != row["status"]
     ]
+    transitions.extend(
+        (row["case_id"], "Caso nuevo", row["status"])
+        for row in results
+        if row["case_id"] not in previous_by_case
+    )
     lines.extend(
         [
             "",
             "### Cambios de estado por caso",
             "",
-            "| ID | Estado v1 | Estado v2 |",
+            f"| ID | Estado {previous['version']} | Estado v3 |",
             "|---|---|---|",
         ]
     )
@@ -1307,6 +1447,12 @@ def render_ui_report(
 ):
     totals = Counter(row["status"] for row in results)
     planned = len(FUNCTIONAL_CASES) + len(VIEWPORTS) * len(RESPONSIVE_CASES)
+    rut_case_count = (
+        len(RUT_REGRESSION_CASES)
+        if previous_run and previous_run["version"] == "v2"
+        else 0
+    )
+    planned += rut_case_count
     executed = totals["Aprobada"] + totals["Fallida"] + totals["Error"]
     screenshots_by_device = {
         device: sum(
@@ -1315,12 +1461,19 @@ def render_ui_report(
         for device in VIEWPORTS
     }
     reconciliation = build_reconciliation()
+    branch_name = subprocess.run(
+        ["git", "branch", "--show-current"],
+        cwd=ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
     lines = [
         "# Informe de pruebas de interfaz y adaptabilidad",
         "",
         f"- **Inicio:** {start}",
         f"- **Duración total:** {duration:.1f} s",
-        "- **Rama:** `eval/automated-test-baseline`",
+        f"- **Rama:** `{branch_name}`",
         "- **Aplicación:** local, `127.0.0.1:8001`; SQLite en archivo temporal aislado.",
         "- **Datos:** cuentas, RUT y salas ficticios; backend de correo en memoria; sin base de producción.",
         f"- **Entorno visual:** Python 3.12.10, Playwright {package_version('playwright')}, Google Chrome {browser_version}; `collectstatic` completado.",
@@ -1332,7 +1485,9 @@ def render_ui_report(
         "",
         "## Resumen",
         "",
-        f"- Casos planificados: **{planned}** ({len(FUNCTIONAL_CASES)} funcionales y {len(VIEWPORTS) * len(RESPONSIVE_CASES)} responsive).",
+        f"- Casos planificados: **{planned}** ({len(FUNCTIONAL_CASES)} funcionales, "
+        f"{len(VIEWPORTS) * len(RESPONSIVE_CASES)} responsive"
+        f"{f' y {rut_case_count} regresiones RUT' if rut_case_count else ''}).",
         f"- Casos ejecutados: **{executed}**.",
         f"- Aprobados: **{totals['Aprobada']}**; fallidos: **{totals['Fallida']}**; errores: **{totals['Error']}**; omitidos: **{totals['Omitida']}**.",
         f"- Porcentaje de ejecución: **{100 * executed / planned:.2f}%**.",
@@ -1347,8 +1502,19 @@ def render_ui_report(
         )
         + ".",
         "",
-        "La inspección es automatizada con navegador; no representa entrevistas, opiniones ni pruebas con usuarios reales. No se modificaron pruebas existentes ni código funcional.",
+        "La inspección es automatizada con navegador; no representa entrevistas, opiniones ni pruebas con usuarios reales. Las 56 pruebas Django existentes y sus aserciones se conservaron sin cambios.",
     ]
+    if rut_case_count:
+        original_cases = [row for row in results if row["case_id"] not in {case[0] for case in RUT_REGRESSION_CASES}]
+        original_totals = Counter(row["status"] for row in original_cases)
+        lines.extend(
+            [
+                "",
+                f"Los **42 casos UI v2 originales** se repitieron: {original_totals['Aprobada']} aprobados, "
+                f"{original_totals['Fallida']} fallidos, {original_totals['Error']} errores y "
+                f"{original_totals['Omitida']} omitidos. Se agregaron aparte {rut_case_count} casos de regresión RUT.",
+            ]
+        )
     if previous_run:
         add_previous_run_comparison(
             lines, previous_run, results, duration, len(screenshots)
@@ -1612,7 +1778,7 @@ def render_incidents(results):
     return "\n".join(lines) + "\n"
 
 
-def planned_case_rows(results, reason):
+def planned_case_rows(results, reason, include_rut=False):
     existing = {row["case_id"] for row in results}
     planned = [
         (case_id, name, "Funcional", "Varios", "Todos", expected)
@@ -1630,6 +1796,11 @@ def planned_case_rows(results, reason):
         for device, (width, height) in VIEWPORTS.items()
         for suffix, name in RESPONSIVE_CASES
     )
+    if include_rut:
+        planned.extend(
+            (case_id, name, "Regresión RUT", "Administrador/Secretaría", "1920x1080", name)
+            for case_id, name in RUT_REGRESSION_CASES
+        )
     for case_id, name, test_type, role, resolution, expected in planned:
         if case_id not in existing:
             details = case_details_for(case_id)
@@ -1656,10 +1827,11 @@ def planned_case_rows(results, reason):
 
 def main():
     parser = argparse.ArgumentParser(description="Run isolated Playwright UI evaluation.")
-    parser.add_argument("--version", choices=("v2",), help="Write versioned v2 evidence without replacing v1.")
+    parser.add_argument("--version", choices=("v2", "v3"), help="Write versioned evidence without replacing earlier runs.")
     args = parser.parse_args()
     suffix = f"-{args.version}" if args.version else ""
-    previous_run = load_previous_ui_run() if args.version == "v2" else None
+    previous_version = {"v2": "v1", "v3": "v2"}.get(args.version)
+    previous_run = load_previous_ui_run(previous_version) if previous_version else None
     REPORTS.mkdir(exist_ok=True)
     run_stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     start = datetime.now().astimezone().isoformat(timespec="seconds")
@@ -1686,7 +1858,7 @@ def main():
             baseline = result_counts(previous_run["rows"])
             write_log(
                 log,
-                f"V1 baseline: {baseline['planned']} planned; {baseline['passed']} passed; "
+                f"{previous_run['version']} baseline: {baseline['planned']} planned; {baseline['passed']} passed; "
                 f"{baseline['failed']} failed; {baseline['errors']} errors; "
                 f"{baseline['omitted']} omitted; duration={previous_run['duration']:.1f}s.",
             )
@@ -1776,6 +1948,19 @@ def main():
                             action,
                             run_stamp,
                         )
+                    if args.version == "v3":
+                        for case_id, name, role, expected, action in rut_regression_actions(run_stamp):
+                            run_ui_case(
+                                browser,
+                                log,
+                                results,
+                                case_id,
+                                name,
+                                role,
+                                expected,
+                                action,
+                                run_stamp,
+                            )
                     capture_responsive(browser, log, results, run_stamp)
                     browser.close()
                     browser = None
@@ -1806,7 +1991,11 @@ def main():
                     server.wait()
 
         if infrastructure_error:
-            planned_case_rows(results, infrastructure_error)
+            planned_case_rows(
+                results,
+                infrastructure_error,
+                include_rut=args.version == "v3",
+            )
 
         with results_path.open("w", encoding="utf-8", newline="") as output:
             writer = csv.DictWriter(output, fieldnames=CSV_FIELDS, lineterminator="\n")
