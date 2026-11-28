@@ -21,17 +21,18 @@ No se implementaron correcciones funcionales. Las incidencias nuevas quedan pend
 - **Estado:** Pendiente de corrección/autorización.
 - **Evidencia:** `reports/test-run-v3.log`; casos `users.test_eval2_validation.UserValidationEvaluationTests.test_eval2_01_rejects_empty_rut_on_student_registration`, `users.test_eval2_validation.UserValidationEvaluationTests.test_eval2_02_accepts_canonical_rut_and_rejects_dots`, `users.test_eval2_validation.UserValidationEvaluationTests.test_eval2_03_validates_rut_check_digit_with_modulo_11`, `users.test_eval2_validation.UserValidationEvaluationTests.test_eval2_05_rejects_duplicate_rut_with_different_format`.
 
-### INC-003 — Reserva directa de alumno no regular
+### INC-003 — Oportunidad preventiva: reserva directa
 
+- **Clasificación:** Oportunidad de mejora preventiva; no defecto confirmado.
 - **Casos:** E2-08.
-- **Descripción:** La prueba adicional de Eval. 2 observó que una cuenta marcada no regular puede intentar una reserva directa.
-- **Resultado esperado:** El criterio propuesto en Eval. 2 solicita rechazo.
+- **Descripción:** E2-08 observó que una cuenta marcada no regular puede realizar una reserva directa. La política operativa aclarada indica que Administración es responsable de registrar alumnos tras verificar su regularidad en la nómina institucional de Excel.
+- **Resultado esperado:** La expectativa original de E2-08 era rechazar la reserva; se conserva como resultado histórico de prueba, no como incumplimiento confirmado de RF02.
 - **Resultado obtenido:** E2-08: AssertionError: True is not false : Direct booking was created for a non-regular student (HTTP 302).
-- **Severidad:** Media.
-- **Prioridad:** Media.
-- **Posible causa:** El flujo directo no comprueba is_regular_student; el requisito RF02 existente limita expresamente la comprobación a reserva asistida.
-- **Propuesta de solución:** Confirmar si el criterio propuesto debe extender RF02 a reservas directas y actualizar la especificación antes de corregir. No implementado.
-- **Estado:** Pendiente de corrección/autorización.
+- **Severidad:** Baja (preventiva; no defecto confirmado).
+- **Prioridad:** Pendiente de priorización.
+- **Posible causa:** El flujo directo confía en el estado de registro. RF02 y la especificación existente describen la comprobación de regularidad para reservas asistidas; la validación previa se realiza operacionalmente al registrar al alumno.
+- **Propuesta de solución:** Si se aprueba en el futuro, evaluar una validación backend de defensa en profundidad compatible con el proceso institucional. No implementado.
+- **Estado:** Oportunidad preventiva; pendiente de evaluación, sin corrección autorizada.
 - **Evidencia:** `reports/test-run-v3.log`; casos `reservations.test_eval2_additional.ReservationPolicyEvaluationTests.test_eval2_08_non_regular_student_direct_booking_is_rejected`.
 
 ### INC-004 — Bloqueo de autenticación
@@ -50,3 +51,7 @@ No se implementaron correcciones funcionales. Las incidencias nuevas quedan pend
 ## Nota sobre criterios pendientes de confirmación
 
 RF02 y AGENTS.md §16 limitan expresamente la verificación de alumno regular al flujo asistido. El resultado de E2-08 se informa contra el criterio adicional de Eval. 2, sin declarar que infringe el requisito original. La especificación versionada describe el bloqueo como temporal, pero no fija tres intentos ni 60 minutos; E2-11/E2-12 se contrastan con el criterio entregado en esta evaluación.
+
+## Aclaración operativa de INC-003
+
+Administración es responsable de registrar alumnos después de verificar su condición de alumno regular con la nómina institucional de Excel. Por ello, INC-003 queda como oportunidad de mejora preventiva y no como defecto confirmado. El resultado original fallido de E2-08 y sus evidencias históricas se conservan sin cambios.
