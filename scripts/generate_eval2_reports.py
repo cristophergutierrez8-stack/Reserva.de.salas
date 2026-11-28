@@ -188,7 +188,7 @@ INCIDENT_LINKS = {
     "E2-03": "INC-002",
     "E2-05": "INC-002",
     "E2-08": "INC-003",
-    "E2-10": "INC-005",
+    "E2-10": "INC-009",
     "E2-11": "INC-004",
     "E2-12": "INC-004",
     "E2-13": "INC-006",
@@ -351,7 +351,7 @@ def incident_templates():
             "cause": "La configuración actual de Axes establece límite 5, enfriamiento 15 minutos y parámetros username + ip_address; la especificación versionada solo dice bloqueo temporal sin cuantificarlo.",
             "proposal": "Confirmar el requisito original y luego ajustar la política efectiva de Axes. No implementado.",
         },
-        "INC-005": {
+        "INC-009": {
             "feature": "Concurrencia de reservas",
             "description": "La prueba concurrente detectó que las solicitudes de una misma sala/fecha/horario no se serializaron como se esperaba.",
             "expected": "Una única reserva confirmada y rechazo de la segunda solicitud.",

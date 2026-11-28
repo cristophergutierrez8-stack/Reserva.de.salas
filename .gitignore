@@ -10,6 +10,7 @@ env/
 *.log
 !reports/test-run*.log
 !reports/performance-run.log
+!reports/ui-test-run.log
 media/
 staticfiles/
 .DS_Store
