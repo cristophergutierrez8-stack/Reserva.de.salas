@@ -1,0 +1,60 @@
+name: Django automated tests
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: "sqlite:///:memory:"
+      SECRET_KEY: academic-test-only-secret-key
+      DEBUG: "True"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12.10
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12.10"
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+
+      - name: Collect static files for WhiteNoise manifest
+        run: python manage.py collectstatic --noinput
+
+      - name: Run Django test suite
+        id: tests
+        continue-on-error: true
+        run: |
+          mkdir -p reports
+          python manage.py test --verbosity=2 2>&1 | tee reports/test-run-v2.log
+
+      - name: Generate test report
+        id: report
+        if: always()
+        run: >-
+          python scripts/report_django_tests.py reports/test-run-v2.log
+          --report reports/test-report-v2.md
+          --compare reports/test-report.md
+          --document-staticfiles-fix
+
+      - name: Preserve test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: django-test-evidence-v2
+          path: |
+            reports/test-run-v2.log
+            reports/test-report-v2.md
+          if-no-files-found: warn
+          retention-days: 90
+
+      - name: Fail workflow if tests or reporting failed
+        if: always() && (steps.tests.outcome == 'failure' || steps.report.outcome == 'failure')
+        run: exit 1

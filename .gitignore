@@ -8,6 +8,7 @@ env/
 .vscode/
 .idea/
 *.log
+!reports/test-run*.log
 media/
 staticfiles/
 .DS_Store
