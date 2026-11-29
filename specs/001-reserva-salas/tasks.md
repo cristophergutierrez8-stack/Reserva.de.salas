@@ -58,7 +58,7 @@
 - [x] T39 Reportes.
 - [x] T40 Usuarios/permisos.
 - [x] T41 Auditoría.
-- [x] T67 Eliminar definitivamente usuarios sin registros de negocio y ofrecer desactivación para cuentas con reservas, con protección de permisos, CSRF, auditoría y confirmación accesible.
+- [x] T67 Eliminar definitivamente usuarios sin registros de negocio y ofrecer desactivación para cuentas con reservas, con serialización frente a reservas concurrentes, permisos, CSRF, auditoría y confirmación accesible.
 
 ## No-Show
 - [x] T42 Estado NO-SHOW.

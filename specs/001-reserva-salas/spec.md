@@ -33,7 +33,7 @@ Aplicación móvil nativa; integración obligatoria con sistema académico exist
 - RF17: registro de No-Show.
 - RF18: bloqueo temporal de 3 días.
 - RF19: cada reserva individual tiene una duración máxima de 1 hora. Esta regla se valida en backend para reservas directas y asistidas.
-- RF20: Administración puede eliminar definitivamente cuentas sin reservas ni registros de negocio asociados. Si existen reservas o historial de negocio, la eliminación definitiva se bloquea y se ofrece desactivar la cuenta. Las auditorías se conservan y no bloquean la eliminación. No se permite eliminar la propia cuenta. La operación requiere POST, CSRF, autorización backend y registro de auditoría.
+- RF20: Administración puede eliminar definitivamente cuentas sin reservas ni registros de negocio asociados. Si existen reservas o historial de negocio, la eliminación definitiva se bloquea y se ofrece desactivar la cuenta. La comprobación y el borrado se serializan con creación de reservas y registro de No-Show para evitar perder historial concurrente. Las auditorías se conservan y no bloquean la eliminación. No se permite eliminar la propia cuenta. La operación requiere POST, CSRF, autorización backend y registro de auditoría.
 
 ## 5. Casos de uso
 - CU01 Autenticación — Usuario.

@@ -1,10 +1,17 @@
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, time, timedelta
+from threading import Barrier
+import unittest
 
+from django.core.exceptions import ValidationError
+from django.db import close_old_connections, connection, connections
 from django.test import Client, TestCase
+from django.test import TransactionTestCase
 from django.urls import reverse
 
 from audit.models import AuditLog
 from reservations.models import Reservation
+from reservations.services import validate_and_create_reservation
 from rooms.models import Room
 from users.models import User
 
@@ -214,3 +221,132 @@ class UserDeletionViewTests(TestCase):
         self.assertContains(response, "aria-label=\"No puede eliminar su propia cuenta\"", html=False)
         self.assertContains(response, "table-responsive", html=False)
         self.assertContains(response, "flex-column flex-sm-row", html=False)
+
+
+@unittest.skipUnless(
+    connection.features.has_select_for_update,
+    "Concurrent account deletion requires row-lock support.",
+)
+class UserDeletionConcurrencyTests(TransactionTestCase):
+    def setUp(self):
+        self.admin = User.objects.create_superuser(
+            username="deletion_race_admin",
+            password="DeletionRaceAdmin123!",
+            role=User.Role.ADMINISTRADOR,
+        )
+        self.secretary = User.objects.create_user(
+            username="deletion_race_secretary",
+            password="DeletionRaceSecretary123!",
+            role=User.Role.SECRETARIA,
+        )
+        self.student = User.objects.create_user(
+            username="deletion_race_student",
+            password="DeletionRaceStudent123!",
+            role=User.Role.ALUMNO,
+            rut="10000013-K",
+        )
+        self.room = Room.objects.create(
+            name="Deletion race room",
+            code="DELETE-RACE",
+            capacity=10,
+        )
+        self.booking_date = date.today() + timedelta(days=1)
+        self.barrier = Barrier(2, timeout=20)
+
+    def delete_secretary(self):
+        close_old_connections()
+        try:
+            client = Client()
+            client.force_login(self.admin)
+            self.barrier.wait()
+            return client.post(
+                reverse("user_delete", args=[self.secretary.pk]),
+                {"action": "delete"},
+            ).status_code
+        finally:
+            connections.close_all()
+
+    def create_assisted_reservation(self):
+        close_old_connections()
+        try:
+            student = User.objects.get(pk=self.student.pk)
+            secretary = User.objects.get(pk=self.secretary.pk)
+            room = Room.objects.get(pk=self.room.pk)
+            self.barrier.wait()
+            try:
+                reservation = validate_and_create_reservation(
+                    student=student,
+                    created_by=secretary,
+                    room=room,
+                    date=self.booking_date,
+                    start_time=time(10, 0),
+                    end_time=time(11, 0),
+                    attendees_count=1,
+                )
+            except (ValidationError, User.DoesNotExist):
+                return "rejected", None
+            return "created", reservation.pk
+        finally:
+            connections.close_all()
+
+    def register_noshow(self, reservation_id):
+        close_old_connections()
+        try:
+            from reservations.services import register_noshow
+
+            reservation = Reservation.objects.get(pk=reservation_id)
+            secretary = User.objects.get(pk=self.secretary.pk)
+            self.barrier.wait()
+            try:
+                register_noshow(reservation, secretary)
+            except (ValidationError, User.DoesNotExist):
+                return "rejected"
+            return "registered"
+        finally:
+            connections.close_all()
+
+    def test_deletion_and_assisted_reservation_creation_serialize(self):
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            delete_future = executor.submit(self.delete_secretary)
+            reservation_future = executor.submit(self.create_assisted_reservation)
+            delete_status = delete_future.result()
+            reservation_result, reservation_id = reservation_future.result()
+
+        self.assertEqual(delete_status, 302)
+        if reservation_result == "created":
+            self.assertTrue(User.objects.filter(pk=self.secretary.pk).exists())
+            self.assertTrue(Reservation.objects.filter(pk=reservation_id).exists())
+        else:
+            self.assertFalse(User.objects.filter(pk=self.secretary.pk).exists())
+            self.assertFalse(
+                Reservation.objects.filter(created_by_id=self.secretary.pk).exists()
+            )
+
+    def test_deletion_and_noshow_registration_serialize(self):
+        reservation = Reservation.objects.create(
+            student=self.student,
+            created_by=self.student,
+            room=self.room,
+            date=date.today() - timedelta(days=1),
+            start_time=time(10, 0),
+            end_time=time(11, 0),
+            attendees_count=1,
+        )
+
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            delete_future = executor.submit(self.delete_secretary)
+            noshow_future = executor.submit(self.register_noshow, reservation.pk)
+            delete_status = delete_future.result()
+            noshow_result = noshow_future.result()
+
+        self.assertEqual(delete_status, 302)
+        if noshow_result == "registered":
+            self.assertTrue(User.objects.filter(pk=self.secretary.pk).exists())
+            reservation.refresh_from_db()
+            self.assertEqual(reservation.status, Reservation.Status.NO_SHOW)
+            self.assertEqual(reservation.noshow_registered_by_id, self.secretary.pk)
+        else:
+            self.assertFalse(User.objects.filter(pk=self.secretary.pk).exists())
+            reservation.refresh_from_db()
+            self.assertEqual(reservation.status, Reservation.Status.CONFIRMADA)
+            self.assertIsNone(reservation.noshow_registered_by_id)

@@ -48,8 +48,21 @@ def validate_and_create_reservation(student, created_by, room, date, start_time,
 
     # Transacción atómica y control de concurrencia
     with transaction.atomic():
-        # Lock stable rows so concurrent requests for an empty time slot serialize.
-        student = User.objects.select_for_update().get(pk=student.pk)
+        # Lock every user row referenced by the new reservation in stable order.
+        student_id = student.pk
+        created_by_id = created_by.pk
+        locked_users = {
+            user.pk: user
+            for user in (
+                User.objects.select_for_update()
+                .filter(pk__in={student_id, created_by_id})
+                .order_by('pk')
+            )
+        }
+        student = locked_users.get(student_id)
+        created_by = locked_users.get(created_by_id)
+        if student is None or created_by is None:
+            raise ValidationError("El alumno o usuario creador ya no existe.")
         room = Room.objects.select_for_update().get(pk=room.pk)
 
         if student.role != User.Role.ALUMNO:
@@ -174,12 +187,18 @@ def register_noshow(reservation, registered_by_user):
     Solo personal autorizado (Secretaría / Administrador).
     """
     with transaction.atomic():
+        registered_by_user = User.objects.select_for_update().filter(
+            pk=registered_by_user.pk
+        ).first()
+        if not registered_by_user or not (
+            registered_by_user.is_secretaria()
+            or registered_by_user.is_administrador()
+        ):
+            raise ValidationError("No tiene autorización para registrar No-Show.")
+
         reservation = Reservation.objects.select_for_update().select_related(
             'student', 'room'
         ).get(pk=reservation.pk)
-        if not (registered_by_user.is_secretaria() or registered_by_user.is_administrador()):
-            raise ValidationError("No tiene autorización para registrar No-Show.")
-
         if not reservation.can_be_marked_noshow():
             raise ValidationError("Solo se puede registrar No-Show en reservas confirmadas que ya hayan finalizado.")
 
