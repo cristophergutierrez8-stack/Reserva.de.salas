@@ -52,6 +52,10 @@ def validate_and_create_reservation(student, created_by, room, date, start_time,
         student = User.objects.select_for_update().get(pk=student.pk)
         room = Room.objects.select_for_update().get(pk=room.pk)
 
+        if student.role != User.Role.ALUMNO:
+            raise ValidationError("Solo los alumnos pueden realizar reservas.")
+        if not student.is_active:
+            raise ValidationError("El alumno no está habilitado para realizar reservas.")
         if student.is_blocked():
             blocked_str = student.blocked_until.strftime('%d/%m/%Y a las %H:%M')
             raise ValidationError(f"El alumno tiene un bloqueo vigente hasta {blocked_str}.")

@@ -104,7 +104,7 @@ class ViewsAndPermissionsIntegrationTests(TestCase):
         user_data = {
             'username': 'nuevo_alumno',
             'email': 'nuevo@example.test',
-            'rut': '55.555.555-5',
+            'rut': '10000013-K',
             'first_name': 'Nuevo',
             'last_name': 'Alumno',
             'role': User.Role.ALUMNO,
@@ -153,9 +153,9 @@ class ViewsAndPermissionsIntegrationTests(TestCase):
         self.assertIn(User.Role.SECRETARIA, choices)
 
         role_cases = (
-            ('alumno_web', '55.555.555-5', User.Role.ALUMNO),
-            ('secretaria_web', '66.666.666-6', User.Role.SECRETARIA),
-            ('admin_web', '77.777.777-7', User.Role.ADMINISTRADOR),
+            ('alumno_web', '10000013-K', User.Role.ALUMNO),
+            ('secretaria_web', '12000001-2', User.Role.SECRETARIA),
+            ('admin_web', '12345678-5', User.Role.ADMINISTRADOR),
         )
         created_users = []
         for username, rut, role in role_cases:

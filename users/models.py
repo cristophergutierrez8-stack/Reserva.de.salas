@@ -1,7 +1,14 @@
 from django.contrib.auth.models import AbstractUser
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
 from datetime import timedelta
+from users.rut import (
+    RUT_DUPLICATE_ERROR,
+    RUT_REQUIRED_ERROR,
+    normalize_rut,
+    rut_identity,
+)
 
 
 class User(AbstractUser):
@@ -35,6 +42,26 @@ class User(AbstractUser):
 
     def is_alumno(self):
         return self.role == self.Role.ALUMNO or self.is_superuser
+
+    def clean(self):
+        super().clean()
+        if self.role == self.Role.ALUMNO and self.rut:
+            try:
+                self.rut = normalize_rut(self.rut)
+            except ValidationError as error:
+                raise ValidationError({"rut": error.messages}) from error
+        if self.role == self.Role.ALUMNO and not self.rut:
+            raise ValidationError({"rut": RUT_REQUIRED_ERROR})
+        identity = rut_identity(self.rut)
+        if identity:
+            existing_ruts = User.objects.exclude(rut__isnull=True).exclude(rut="")
+            if self.pk:
+                existing_ruts = existing_ruts.exclude(pk=self.pk)
+            if any(
+                rut_identity(existing_rut) == identity
+                for existing_rut in existing_ruts.values_list("rut", flat=True)
+            ):
+                raise ValidationError({"rut": RUT_DUPLICATE_ERROR})
 
     def is_secretaria(self):
         return self.role == self.Role.SECRETARIA or self.is_superuser

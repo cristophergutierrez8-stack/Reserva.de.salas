@@ -64,10 +64,14 @@ AUTHENTICATION_BACKENDS = [
     'django.contrib.auth.backends.ModelBackend',
 ]
 
-AXES_FAILURE_LIMIT = 5
-AXES_COOLOFF_TIME = timedelta(minutes=15)
-AXES_LOCKOUT_PARAMETERS = ['username', 'ip_address']
+AXES_FAILURE_LIMIT = 3
+AXES_COOLOFF_TIME = timedelta(minutes=60)
+AXES_LOCKOUT_PARAMETERS = [['username', 'ip_address']]
 AXES_RESET_ON_SUCCESS = True
+AXES_ENABLE_ACCESS_FAILURE_LOG = True
+AXES_LOCKOUT_TEMPLATE = 'users/lockout.html'
+# Do not trust client-supplied forwarding headers for authentication lockouts.
+AXES_IPWARE_META_PRECEDENCE_ORDER = ('REMOTE_ADDR',)
 
 ROOT_URLCONF = 'config.urls'
 

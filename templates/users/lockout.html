@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+
+{% block title %}Acceso bloqueado temporalmente{% endblock %}
+
+{% block content %}
+<section class="card shadow-sm mx-auto" style="max-width: 42rem;" aria-labelledby="lockoutTitle">
+    <div class="card-body p-4">
+        <h1 class="h3 text-danger" id="lockoutTitle">Acceso bloqueado temporalmente</h1>
+        <p role="alert">
+            Se bloqueó el acceso de esta cuenta desde esta dirección IP tras
+            {{ failure_limit }} intentos fallidos consecutivos. Intente nuevamente
+            después de 60 minutos.
+        </p>
+        <a class="btn btn-primary" href="{% url 'login' %}">Volver al inicio de sesión</a>
+    </div>
+</section>
+{% endblock %}

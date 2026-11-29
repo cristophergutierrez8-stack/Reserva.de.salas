@@ -1,0 +1,106 @@
+Creating test database for alias 'default' ('file:memorydb_default?mode=memory&cache=shared')...
+Found 41 test(s).
+Operations to perform:
+  Synchronize unmigrated apps: messages, staticfiles
+  Apply all migrations: admin, audit, auth, axes, contenttypes, reservations, rooms, sessions, users
+Synchronizing apps without migrations:
+  Creating tables...
+    Running deferred SQL...
+Running migrations:
+  Applying contenttypes.0001_initial... OK
+  Applying contenttypes.0002_remove_content_type_name... OK
+  Applying auth.0001_initial... OK
+  Applying auth.0002_alter_permission_name_max_length... OK
+  Applying auth.0003_alter_user_email_max_length... OK
+  Applying auth.0004_alter_user_username_opts... OK
+  Applying auth.0005_alter_user_last_login_null... OK
+  Applying auth.0006_require_contenttypes_0002... OK
+  Applying auth.0007_alter_validators_add_error_messages... OK
+  Applying auth.0008_alter_user_username_max_length... OK
+  Applying auth.0009_alter_user_last_name_max_length... OK
+  Applying auth.0010_alter_group_name_max_length... OK
+  Applying auth.0011_update_proxy_permissions... OK
+  Applying auth.0012_alter_user_first_name_max_length... OK
+  Applying users.0001_initial... OK
+  Applying admin.0001_initial... OK
+  Applying admin.0002_logentry_remove_auto_add... OK
+  Applying admin.0003_logentry_add_action_flag_choices... OK
+  Applying audit.0001_initial... OK
+  Applying audit.0002_initial... OK
+  Applying axes.0001_initial... OK
+  Applying axes.0002_auto_20151217_2044... OK
+  Applying axes.0003_auto_20160322_0929... OK
+  Applying axes.0004_auto_20181024_1538... OK
+  Applying axes.0005_remove_accessattempt_trusted... OK
+  Applying axes.0006_remove_accesslog_trusted... OK
+  Applying axes.0007_alter_accessattempt_unique_together... OK
+  Applying axes.0008_accessfailurelog... OK
+  Applying axes.0009_add_session_hash... OK
+  Applying axes.0010_accessattemptexpiration... OK
+  Applying rooms.0001_initial... OK
+  Applying reservations.0001_initial... OK
+  Applying reservations.0002_initial... OK
+  Applying sessions.0001_initial... OK
+System check identified no issues (0 silenced).
+test_cp12_filtro_no_interpreta_entrada_como_sql (audit.tests.ReportsTests.test_cp12_filtro_no_interpreta_entrada_como_sql) ... ok
+test_cp22_reportes_filtran_por_fecha_y_sala_y_calculan_indicadores (audit.tests.ReportsTests.test_cp22_reportes_filtran_por_fecha_y_sala_y_calculan_indicadores) ... ok
+test_reportes_son_restringidos_por_rol_y_administracion_puede_acceder (audit.tests.ReportsTests.test_reportes_son_restringidos_por_rol_y_administracion_puede_acceder) ... ok
+test_cp03_consulta_de_disponibilidad_requiere_login_y_muestra_reservas (reservations.tests.ReservationBusinessRulesTests.test_cp03_consulta_de_disponibilidad_requiere_login_y_muestra_reservas) ... ok
+test_cp04_crear_reserva_valida (reservations.tests.ReservationBusinessRulesTests.test_cp04_crear_reserva_valida)
+CP04: Creación exitosa de reserva directa con todos los datos válidos. ... ok
+test_cp05_capacidad_maxima_excedida (reservations.tests.ReservationBusinessRulesTests.test_cp05_capacidad_maxima_excedida)
+CP05: Rechazo si la cantidad de asistentes supera la capacidad de la sala. ... ok
+test_cp06_limite_diario_2_reservas (reservations.tests.ReservationBusinessRulesTests.test_cp06_limite_diario_2_reservas)
+CP06: Rechazo si el alumno intenta realizar una 3ª reserva en el mismo día. ... ok
+test_cp07_conflicto_de_sala_ocupada (reservations.tests.ReservationBusinessRulesTests.test_cp07_conflicto_de_sala_ocupada)
+CP07: Rechazo si otra persona intenta reservar la misma sala en horario superpuesto. ... ok
+test_cp08_reservas_simultaneas_mismo_alumno (reservations.tests.ReservationBusinessRulesTests.test_cp08_reservas_simultaneas_mismo_alumno)
+CP08: Rechazo si el mismo alumno intenta tener reservas solapadas en salas distintas. ... ok
+test_cp09_reservas_consecutivas_mismo_alumno (reservations.tests.ReservationBusinessRulesTests.test_cp09_reservas_consecutivas_mismo_alumno)
+CP09: Rechazo si el mismo alumno intenta reservar un bloque inmediatamente consecutivo. ... ok
+test_cp10_cancelacion_exitosa_24_horas (reservations.tests.ReservationBusinessRulesTests.test_cp10_cancelacion_exitosa_24_horas)
+CP10: Cancelación exitosa si faltan 24 horas o más. ... ok
+test_cp11_rechazo_cancelacion_menos_24_horas (reservations.tests.ReservationBusinessRulesTests.test_cp11_rechazo_cancelacion_menos_24_horas)
+CP11: Rechazo de cancelación si faltan menos de 24 horas para el inicio. ... ok
+test_cp13_historial_solo_muestra_reservas_del_alumno (reservations.tests.ReservationBusinessRulesTests.test_cp13_historial_solo_muestra_reservas_del_alumno) ... ok
+test_cp18_cp19_cp20_noshow_y_bloqueo_3_dias (reservations.tests.ReservationBusinessRulesTests.test_cp18_cp19_cp20_noshow_y_bloqueo_3_dias)
+CP18, CP19, CP20: Registro No-Show, aplicación de bloqueo de 3 días y rechazo de nuevas reservas. ... ok
+test_cp21_limita_reserva_a_una_hora_en_formulario_y_backend (reservations.tests.ReservationBusinessRulesTests.test_cp21_limita_reserva_a_una_hora_en_formulario_y_backend) ... ok
+test_cp15_correo_se_envia_despues_de_confirmar_la_reserva (reservations.tests.ReservationConfirmationEmailTests.test_cp15_correo_se_envia_despues_de_confirmar_la_reserva) ... ok
+test_reserva_no_falla_si_el_alumno_no_tiene_correo (reservations.tests.ReservationConfirmationEmailTests.test_reserva_no_falla_si_el_alumno_no_tiene_correo) ... ok
+test_cp17_get_no_cambia_estado_y_post_protegido_actualiza_sala (rooms.tests.RoomStateChangeTests.test_cp17_get_no_cambia_estado_y_post_protegido_actualiza_sala) ... ok
+test_secretaria_no_puede_modificar_estado_de_sala (rooms.tests.RoomStateChangeTests.test_secretaria_no_puede_modificar_estado_de_sala) ... ok
+test_admin_navigation_shows_management_links (users.tests.AdditionalViewsAndPermissionsIntegrationTests.test_admin_navigation_shows_management_links) ... ok
+test_alumno_no_puede_acceder_a_rutas_secretaria_admin (users.tests.AdditionalViewsAndPermissionsIntegrationTests.test_alumno_no_puede_acceder_a_rutas_secretaria_admin) ... ok
+test_dashboard_includes_secure_logout_form (users.tests.AdditionalViewsAndPermissionsIntegrationTests.test_dashboard_includes_secure_logout_form) ... ok
+test_password_change_requires_policy_and_updates_hash (users.tests.AdditionalViewsAndPermissionsIntegrationTests.test_password_change_requires_policy_and_updates_hash) ... ok
+test_reserva_asistida_secretaria_por_rut (users.tests.AdditionalViewsAndPermissionsIntegrationTests.test_reserva_asistida_secretaria_por_rut) ... ok
+test_secretaria_no_puede_gestionar_usuarios (users.tests.AdditionalViewsAndPermissionsIntegrationTests.test_secretaria_no_puede_gestionar_usuarios) ... ok
+test_usuario_inactivo_no_puede_iniciar_sesion (users.tests.AdditionalViewsAndPermissionsIntegrationTests.test_usuario_inactivo_no_puede_iniciar_sesion) ... AXES: New login failure by {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"}. Created new record in the database.
+ok
+test_bootstrap_false_does_not_reset_admin_attempts (users.tests.InitialAdminBootstrapCommandTests.test_bootstrap_false_does_not_reset_admin_attempts) ... ok
+test_creates_only_the_initial_admin_with_hashed_password (users.tests.InitialAdminBootstrapCommandTests.test_creates_only_the_initial_admin_with_hashed_password) ... ok
+test_existing_administrator_role_does_not_prevent_creation_of_configured_admin (users.tests.InitialAdminBootstrapCommandTests.test_existing_administrator_role_does_not_prevent_creation_of_configured_admin) ... ok
+test_existing_locked_admin_attempts_are_reset_without_changing_permissions (users.tests.InitialAdminBootstrapCommandTests.test_existing_locked_admin_attempts_are_reset_without_changing_permissions) ... ok
+test_existing_non_admin_username_causes_error_without_modification (users.tests.InitialAdminBootstrapCommandTests.test_existing_non_admin_username_causes_error_without_modification) ... ok
+test_false_or_missing_flag_does_not_create_users (users.tests.InitialAdminBootstrapCommandTests.test_false_or_missing_flag_does_not_create_users) ... ok
+test_other_administrator_does_not_prevent_creation_of_configured_admin (users.tests.InitialAdminBootstrapCommandTests.test_other_administrator_does_not_prevent_creation_of_configured_admin) ... ok
+test_password_must_satisfy_current_validators (users.tests.InitialAdminBootstrapCommandTests.test_password_must_satisfy_current_validators) ... ok
+test_repeat_run_resets_existing_admin_password_without_changing_permissions (users.tests.InitialAdminBootstrapCommandTests.test_repeat_run_resets_existing_admin_password_without_changing_permissions) ... ok
+test_unblocked_admin_preserves_other_axes_attempts (users.tests.InitialAdminBootstrapCommandTests.test_unblocked_admin_preserves_other_axes_attempts) ... ok
+test_cp02_bloquea_intentos_fallidos_y_registra_la_peticion (users.tests.LoginAttemptProtectionTests.test_cp02_bloquea_intentos_fallidos_y_registra_la_peticion) ... AXES: New login failure by {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"}. Created new record in the database.
+AXES: Repeated login failure by {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"}. Updated existing record in the database.
+AXES: Locking out {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"} after repeated login failures.
+AXES: Repeated login failure by {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"}. Updated existing record in the database.
+AXES: Locking out {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"} after repeated login failures.
+ok
+test_admin_can_create_login_and_authorize_accounts_by_role (users.tests.ViewsAndPermissionsIntegrationTests.test_admin_can_create_login_and_authorize_accounts_by_role) ... ok
+test_duracion_maxima_informada_en_formularios_de_reserva (users.tests.ViewsAndPermissionsIntegrationTests.test_duracion_maxima_informada_en_formularios_de_reserva) ... ok
+test_login_logout_flow (users.tests.ViewsAndPermissionsIntegrationTests.test_login_logout_flow) ... ok
+test_user_creation_requires_explicit_password (users.tests.ViewsAndPermissionsIntegrationTests.test_user_creation_requires_explicit_password) ... ok
+
+----------------------------------------------------------------------
+Ran 41 tests in 11.536s
+
+OK
+Destroying test database for alias 'default' ('file:memorydb_default?mode=memory&cache=shared')...

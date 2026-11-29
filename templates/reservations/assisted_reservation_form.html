@@ -25,7 +25,8 @@
                 <div class="mb-3">
                     <label for="id_rut" class="form-label font-weight-bold text-danger">RUT del Alumno *</label>
                     {{ form.rut }}
-                    <small class="form-text text-muted">Ejemplo: 11.111.111-1</small>
+                    <small class="form-text text-muted">Ingrese el RUT sin puntos y con guion. Ejemplo: 12345678-5</small>
+                    {% for error in form.rut.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
                 </div>
                 <hr>
                 <div class="mb-3">

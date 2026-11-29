@@ -1,0 +1,91 @@
+name: Django automated tests
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: reserva_eval2
+          POSTGRES_USER: eval2_user
+          POSTGRES_PASSWORD: eval2_local_test_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U eval2_user -d reserva_eval2"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: "postgresql://eval2_user:eval2_local_test_only@127.0.0.1:5432/reserva_eval2"
+      SECRET_KEY: academic-test-only-secret-key
+      DEBUG: "True"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12.10
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12.10"
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+
+      - name: Start execution timer
+        id: timer
+        run: echo "start_ns=$(date +%s%N)" >> "$GITHUB_OUTPUT"
+
+      - name: Collect static files for WhiteNoise manifest
+        run: python manage.py collectstatic --noinput
+
+      - name: Check migration drift
+        run: python manage.py makemigrations --check --dry-run
+
+      - name: Run Django test suite
+        id: tests
+        continue-on-error: true
+        run: |
+          set +e
+          mkdir -p reports
+          python manage.py test --verbosity=2 2>&1 | tee reports/test-run-v6.log
+          test_status=${PIPESTATUS[0]}
+          end_ns=$(date +%s%N)
+          elapsed=$(python -c "print(f'{($end_ns - $START_NS) / 1_000_000_000:.3f}')")
+          echo "EXECUTION_WALL_SECONDS=$elapsed" | tee -a reports/test-run-v6.log
+          exit "$test_status"
+        env:
+          START_NS: ${{ steps.timer.outputs.start_ns }}
+
+      - name: Generate Evaluation 2 reports
+        id: report
+        if: always()
+        run: >-
+          python scripts/generate_eval2_reports.py reports/test-run-v6.log
+          --report reports/test-report-v6.md
+          --matrix reports/traceability-matrix.md
+          --incidents reports/incidents-report.md
+
+      - name: Preserve test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: django-test-evidence-v6
+          path: |
+            reports/test-run-v6.log
+            reports/test-report-v6.md
+            reports/incidents-report.md
+            reports/traceability-matrix.md
+          if-no-files-found: warn
+          retention-days: 90
+
+      - name: Fail workflow if tests or reporting failed
+        if: always() && (steps.tests.outcome == 'failure' || steps.report.outcome == 'failure')
+        run: exit 1
