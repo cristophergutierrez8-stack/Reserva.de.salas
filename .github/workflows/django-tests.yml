@@ -46,17 +46,20 @@ jobs:
       - name: Collect static files for WhiteNoise manifest
         run: python manage.py collectstatic --noinput
 
+      - name: Check migration drift
+        run: python manage.py makemigrations --check --dry-run
+
       - name: Run Django test suite
         id: tests
         continue-on-error: true
         run: |
           set +e
           mkdir -p reports
-          python manage.py test --verbosity=2 2>&1 | tee reports/test-run-v3.log
+          python manage.py test --verbosity=2 2>&1 | tee reports/test-run-v6.log
           test_status=${PIPESTATUS[0]}
           end_ns=$(date +%s%N)
           elapsed=$(python -c "print(f'{($end_ns - $START_NS) / 1_000_000_000:.3f}')")
-          echo "EXECUTION_WALL_SECONDS=$elapsed" | tee -a reports/test-run-v3.log
+          echo "EXECUTION_WALL_SECONDS=$elapsed" | tee -a reports/test-run-v6.log
           exit "$test_status"
         env:
           START_NS: ${{ steps.timer.outputs.start_ns }}
@@ -64,16 +67,20 @@ jobs:
       - name: Generate Evaluation 2 reports
         id: report
         if: always()
-        run: python scripts/generate_eval2_reports.py reports/test-run-v3.log
+        run: >-
+          python scripts/generate_eval2_reports.py reports/test-run-v6.log
+          --report reports/test-report-v6.md
+          --matrix reports/traceability-matrix.md
+          --incidents reports/incidents-report.md
 
       - name: Preserve test evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: django-test-evidence-v3
+          name: django-test-evidence-v6
           path: |
-            reports/test-run-v3.log
-            reports/test-report-v3.md
+            reports/test-run-v6.log
+            reports/test-report-v6.md
             reports/incidents-report.md
             reports/traceability-matrix.md
           if-no-files-found: warn

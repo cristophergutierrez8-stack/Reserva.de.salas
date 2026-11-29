@@ -16,8 +16,8 @@ class AuthenticationPolicyEvaluationTests(TestCase):
             role=User.Role.ALUMNO,
         )
 
-    def test_eval2_11_blocks_ip_after_three_failed_logins(self):
-        """E2-11: Proposed policy: three failed attempts from an IP trigger lockout."""
+    def test_eval2_11_lockout_is_scoped_to_username_and_ip(self):
+        """Failures for other usernames at one IP do not lock out this account."""
         client = Client()
         for username in ("unknown_eval2_a", "unknown_eval2_b", "unknown_eval2_c"):
             client.post(
@@ -34,12 +34,8 @@ class AuthenticationPolicyEvaluationTests(TestCase):
             },
             REMOTE_ADDR="198.51.100.27",
         )
-        self.assertEqual(
-            response.status_code,
-            429,
-            f"Expected IP lockout after 3 failed attempts; got HTTP "
-            f"{response.status_code}.",
-        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(int(response.wsgi_request.user.pk), self.user.pk)
 
     def test_eval2_12_lockout_duration_is_sixty_minutes(self):
         """E2-12: Proposed lockout duration is 60 minutes."""

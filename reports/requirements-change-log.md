@@ -16,3 +16,9 @@
 **Riesgo residual:** un atacante puede repartir intentos sobre la misma cuenta desde distintas IP. Medidas complementarias para evaluación futura: MFA, detección de credenciales comprometidas, alertas y rate limiting adicional por cuenta con ventanas progresivas o CAPTCHA adaptativo; evitar bloqueos generales que perjudiquen a usuarios legítimos.
 
 **Proxy e IP:** Axes recibe sólo `REMOTE_ADDR` (`AXES_IPWARE_META_PRECEDENCE_ORDER = ('REMOTE_ADDR',)`). `X-Forwarded-For` y demás cabeceras no confiables no pueden elegirse por un cliente para variar la clave de bloqueo. La verificación de cuál IP de usuario final establece el proxy público requiere probar la infraestructura de despliegue; no se consulta ni modifica producción en esta evaluación.
+
+## Reserva directa — autorización y condición de alumno regular
+
+La revisión del criterio E2-08 confirmó que RF02 exige validar la condición de alumno regular para reservas asistidas por Secretaría; no establece esa comprobación en reservas directas. La política operativa confirmada el 2026-11-29 es que solo Administración crea las cuentas de alumnos, verifica su regularidad usando la nómina institucional y desactiva la cuenta si el alumno deja de estar habilitado. Por ello, las reservas directas requieren sesión autenticada, rol Alumno, cuenta activa y ausencia de bloqueo; no repiten la verificación de regularidad. Se mantiene la comprobación de alumno activo y regular para la reserva asistida.
+
+No se amplía RF02 ni se añade una condición de regularidad a las reservas directas. La prueba E2-08 fue actualizada para reflejar este alcance; la expectativa y el resultado fallido de la ejecución v5 permanecen conservados en `reports/test-report-v5.md` y `reports/test-run-v5.log`.

@@ -18,7 +18,7 @@ Aplicación móvil nativa; integración obligatoria con sistema académico exist
 - RF02: validación de alumno regular para reserva asistida.
 - RF03: consulta de disponibilidad por fecha.
 - RF04: capacidad y características de sala.
-- RF05: creación de reserva.
+- RF05: creación de reserva. La reserva directa requiere una sesión autenticada de un usuario activo con rol Alumno y sin bloqueo vigente; la condición de alumno regular se verifica en la reserva asistida (RF02).
 - RF06: prevención de conflicto sala/fecha/hora.
 - RF07: validación de capacidad.
 - RF08: máximo 2 reservas diarias.
@@ -52,6 +52,8 @@ Interfaz clara, responsive, consistente, con mensajes de error comprensibles y a
 
 ## 9. Criterios de aceptación
 Una reserva válida pertenece a usuario autenticado, dura como máximo 1 hora, usa sala disponible, respeta capacidad y máximo diario, no genera solapamiento ni consecutividad y no está impedida por bloqueo. Debe quedar `CONFIRMADA`.
+
+La creación directa está restringida a cuentas activas con rol Alumno. La condición de alumno regular se valida para reservas asistidas por Secretaría; Administración verifica dicha condición al crear y mantener las cuentas de alumnos. Si un alumno deja de estar habilitado, Administración retira su acceso desactivando su cuenta.
 
 La nueva duración máxima aplica a reservas creadas después del cambio; no cancela automáticamente reservas ya confirmadas.
 

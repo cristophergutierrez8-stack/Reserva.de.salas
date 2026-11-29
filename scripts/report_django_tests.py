@@ -107,7 +107,13 @@ def report_summary(report_path):
     }
 
 
-def create_report(log_path, report_path, comparison_path=None, document_staticfiles_fix=False):
+def create_report(
+    log_path,
+    report_path,
+    comparison_path=None,
+    document_staticfiles_fix=False,
+    database_description="SQLite en memoria (`sqlite:///:memory:`)",
+):
     log_text = log_path.read_text(encoding="utf-8", errors="replace")
     cases, duration = parse_log(log_text)
     counts = Counter(result["status"] for result in cases.values())
@@ -121,7 +127,7 @@ def create_report(log_path, report_path, comparison_path=None, document_staticfi
         f"- **Generado (UTC):** {datetime.now(timezone.utc).isoformat(timespec='seconds')}",
         f"- **Python:** {sys.version.split()[0]}",
         "- **Comando:** `python manage.py test --verbosity=2`",
-        "- **Base de datos:** SQLite en memoria (`sqlite:///:memory:`)",
+        f"- **Base de datos:** {database_description}",
         f"- **Duración:** {duration} s",
         f"- **Resultado de aprobación:** {passed}/{total} ({percentage:.2f}%)",
         f"- **Aprobadas:** {passed}",
@@ -214,6 +220,10 @@ if __name__ == "__main__":
     parser.add_argument("--report", type=Path)
     parser.add_argument("--compare", type=Path)
     parser.add_argument("--document-staticfiles-fix", action="store_true")
+    parser.add_argument(
+        "--database-description",
+        default="SQLite en memoria (`sqlite:///:memory:`)",
+    )
     arguments = parser.parse_args()
     destination = arguments.report or arguments.test_log.with_name("test-report.md")
     create_report(
@@ -221,4 +231,5 @@ if __name__ == "__main__":
         destination,
         comparison_path=arguments.compare,
         document_staticfiles_fix=arguments.document_staticfiles_fix,
+        database_description=arguments.database_description,
     )

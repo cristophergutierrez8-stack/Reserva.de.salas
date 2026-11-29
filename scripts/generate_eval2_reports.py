@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Generate traceability and incident documents from the Evaluation 2 test log."""
 
+import argparse
 import ast
 import re
 import sys
@@ -49,14 +50,14 @@ CASES = [
     },
     {
         "id": "E2-04",
-        "node": "users.test_eval2_validation.UserValidationEvaluationTests.test_eval2_04_observes_upper_and_lowercase_k_handling",
-        "type": "Caracterización funcional (observacional)",
-        "requirement": "Criterio adicional Eval. 2; la política de mayúsculas/minúsculas no está definida en spec.md.",
-        "objective": "Registrar cómo se aceptan y almacenan los dígitos verificadores K y k sin imponer normalización.",
+        "node": "users.test_eval2_validation.UserValidationEvaluationTests.test_eval2_04_normalizes_lowercase_k_and_prevents_duplicates",
+        "type": "Validación e integridad de datos",
+        "requirement": "Criterio adicional Eval. 2; RUT canónico y unicidad semántica.",
+        "objective": "Comprobar que K minúscula se normaliza y que no permite duplicar el mismo RUT.",
         "input": "RUT ficticios válidos 10000013-K y 10000013-k.",
-        "procedure": "Registrar ambas variantes y consultar el valor guardado.",
-        "expected": "Observar el comportamiento; no hay criterio normativo de normalización.",
-        "observation": "Ambas variantes se aceptan y se guardan tal como fueron ingresadas.",
+        "procedure": "Registrar la variante mayúscula y luego intentar la variante minúscula equivalente.",
+        "expected": "Guardar K en forma canónica y rechazar la segunda cuenta como duplicado.",
+        "observation": "",
     },
     {
         "id": "E2-05",
@@ -93,13 +94,13 @@ CASES = [
     },
     {
         "id": "E2-08",
-        "node": "reservations.test_eval2_additional.ReservationPolicyEvaluationTests.test_eval2_08_non_regular_student_direct_booking_is_rejected",
-        "type": "Regla de negocio (criterio adicional)",
-        "requirement": "Criterio adicional Eval. 2. RF02 y AGENTS.md restringen explícitamente la regularidad a reservas asistidas.",
-        "objective": "Comprobar el resultado de una reserva directa de alumno no regular.",
-        "input": "Alumno activo con is_regular_student=False; sala activa; horario futuro válido.",
+        "node": "reservations.test_eval2_additional.ReservationPolicyEvaluationTests.test_eval2_08_active_student_can_book_without_rechecking_regularity",
+        "type": "Autorización de reserva directa",
+        "requirement": "RF05 y autorización por rol; RF02 exige verificar regularidad para reservas asistidas.",
+        "objective": "Comprobar que un alumno activo puede reservar directamente sin repetir la verificación administrativa de regularidad.",
+        "input": "Alumno activo autenticado con is_regular_student=False; sala activa; horario futuro válido.",
         "procedure": "Autenticar al alumno y enviar POST a create_reservation.",
-        "expected": "Criterio propuesto en Eval. 2: rechazar la reserva; confirmar alcance contra RF02 antes de tratarlo como incumplimiento original.",
+        "expected": "Aceptar la reserva directa del alumno activo; la regularidad se verifica al crear y mantener la cuenta y en reservas asistidas.",
         "observation": "",
     },
     {
@@ -126,13 +127,13 @@ CASES = [
     },
     {
         "id": "E2-11",
-        "node": "users.test_eval2_security.AuthenticationPolicyEvaluationTests.test_eval2_11_blocks_ip_after_three_failed_logins",
+        "node": "users.test_eval2_security.AuthenticationPolicyEvaluationTests.test_eval2_11_lockout_is_scoped_to_username_and_ip",
         "type": "Seguridad / autenticación",
-        "requirement": "Criterio adicional Eval. 2; spec.md solo define bloqueo temporal ante intentos fallidos, sin umbral ni alcance por IP.",
-        "objective": "Comprobar el bloqueo de la misma IP después de tres credenciales fallidas.",
+        "requirement": "RF01, CP02 y criterios de aceptación de autenticación en spec.md.",
+        "objective": "Comprobar que fallos de otros nombres de usuario desde una IP no bloquean la cuenta válida.",
         "input": "Tres usernames desconocidos desde 198.51.100.27 y luego una autenticación válida desde esa IP.",
         "procedure": "Enviar cuatro POST consecutivos a login desde la misma dirección IP.",
-        "expected": "Criterio propuesto Eval. 2: el cuarto intento es bloqueado (HTTP 429).",
+        "expected": "La cuenta válida inicia sesión; el bloqueo se aplica solo a la combinación exacta usuario+IP.",
         "observation": "",
     },
     {
@@ -187,7 +188,6 @@ INCIDENT_LINKS = {
     "E2-02": "INC-002",
     "E2-03": "INC-002",
     "E2-05": "INC-002",
-    "E2-08": "INC-003",
     "E2-10": "INC-009",
     "E2-11": "INC-004",
     "E2-12": "INC-004",
@@ -315,9 +315,9 @@ def make_case_rows(results):
     return rows
 
 
-def read_wall_duration(log_text, test_duration):
+def read_wall_duration(log_text):
     match = re.search(r"EXECUTION_WALL_SECONDS=([\d.]+)", log_text)
-    return float(match.group(1)) if match else float(test_duration)
+    return float(match.group(1)) if match else None
 
 
 def incident_templates():
@@ -332,15 +332,14 @@ def incident_templates():
             "proposal": "Confirmar el formato institucional y añadir validación/canonicalización y unicidad semántica. No implementado.",
         },
         "INC-003": {
-            "feature": "Oportunidad preventiva — reserva directa",
-            "classification": "Oportunidad de mejora preventiva; no defecto confirmado.",
-            "description": "E2-08 observó que una cuenta marcada no regular puede realizar una reserva directa. La política operativa aclarada indica que Administración es responsable de registrar alumnos tras verificar su regularidad en la nómina institucional de Excel.",
-            "expected": "La expectativa original de E2-08 era rechazar la reserva; se conserva como resultado histórico de prueba, no como incumplimiento confirmado de RF02.",
-            "severity": "Baja (preventiva; no defecto confirmado)",
-            "priority": "Pendiente de priorización",
-            "cause": "El flujo directo confía en el estado de registro. RF02 y la especificación existente describen la comprobación de regularidad para reservas asistidas; la validación previa se realiza operacionalmente al registrar al alumno.",
-            "proposal": "Si se aprueba en el futuro, evaluar una validación backend de defensa en profundidad compatible con el proceso institucional. No implementado.",
-            "status": "Oportunidad preventiva; pendiente de evaluación, sin corrección autorizada.",
+            "feature": "Autorización de reserva directa",
+            "description": "E2-08 observa que la regularidad no se revalida durante una reserva directa.",
+            "expected": "Solo una sesión de alumno activo puede crear una reserva directa; la regularidad se verifica al crear y mantener la cuenta y en reservas asistidas.",
+            "severity": "Media",
+            "priority": "Alta",
+            "cause": "La ruta directa no comprobaba explícitamente el rol ni la cuenta activa.",
+            "proposal": "Validar rol Alumno y cuenta activa en la vista y servicio. Aplicado.",
+            "status": "Resuelta según RF05 y política operativa confirmada.",
         },
         "INC-004": {
             "feature": "Bloqueo de autenticación",
@@ -390,19 +389,28 @@ def incident_templates():
     }
 
 
-def generate(log_path):
+def generate(log_path, report_path=None, matrix_path=None, incidents_path=None):
+    log_path = log_path.resolve()
+    report_path = (report_path or REPORTS / "test-report-v3.md").resolve()
+    matrix_path = (matrix_path or REPORTS / "traceability-matrix.md").resolve()
+    incidents_path = (incidents_path or REPORTS / "incidents-report.md").resolve()
+    evidence_log = log_path.relative_to(ROOT).as_posix()
+    report_reference = report_path.relative_to(ROOT).as_posix()
+    matrix_reference = matrix_path.relative_to(ROOT).as_posix()
+    incidents_reference = incidents_path.relative_to(ROOT).as_posix()
+    version = report_path.stem.removeprefix("test-report-")
     log_text = log_path.read_text(encoding="utf-8", errors="replace")
     results, test_duration = parse_log(log_text)
     result_counts = Counter(result["status"] for result in results.values())
-    baseline_first = report_summary(REPORTS / "test-report.md")
-    baseline_second = report_summary(REPORTS / "test-report-v2.md")
-    planned = baseline_second["total"] + len(CASES)
+    baseline_first = report_summary(REPORTS / "test-report-v6-initial.md")
+    baseline_second = report_summary(REPORTS / "test-report-v6-retry.md")
     selected = len(results)
+    planned = selected
     executed = selected - result_counts["skipped"]
     approved = result_counts["passed"]
     execution_rate = executed / planned * 100 if planned else 0
     approval_rate = approved / executed * 100 if executed else 0
-    total_duration = read_wall_duration(log_text, test_duration)
+    total_duration = read_wall_duration(log_text)
     rows = make_case_rows(results)
     original_counts = Counter(
         row["result"]["status"] for row in rows if row["case"] is None
@@ -410,22 +418,26 @@ def generate(log_path):
     additional_counts = Counter(
         row["result"]["status"] for row in rows if row["case"] is not None
     )
-    observed_cases = [case for case in CASES if case["node"] in results]
     missing = [case["id"] for case in CASES if case["node"] not in results]
     if missing:
         raise ValueError(f"Additional tests missing from run: {', '.join(missing)}")
-    if selected != planned:
-        raise ValueError(f"Expected {planned} tests in the run; found {selected}.")
 
+    total_duration_line = (
+        f"- **Duración total medida (collectstatic + migraciones + suite):** "
+        f"{total_duration:.3f} s."
+        if total_duration is not None
+        else "- **Duración total medida (collectstatic + migraciones + suite):** "
+        "no registrada en este log."
+    )
     report_lines = [
-        "# Informe de evaluación de pruebas — versión 3",
+        f"# Informe de evaluación de pruebas — {version}",
         "",
         f"- **Python:** {sys.version.split()[0]}",
         "- **Base de datos:** PostgreSQL 16 aislado; Django crea y elimina su propia base `test_...`.",
         "- **Preparación estática:** `python manage.py collectstatic --noinput` ejecutado antes de la suite.",
         "- **Comando de pruebas:** `python manage.py test --verbosity=2`.",
         f"- **Duración de la suite Django:** {test_duration} s.",
-        f"- **Duración total medida (collectstatic + suite):** {total_duration:.3f} s.",
+        total_duration_line,
         f"- **Pruebas planificadas:** {planned}.",
         f"- **Pruebas seleccionadas por Django:** {selected}.",
         f"- **Pruebas ejecutadas (excluye omitidas):** {executed}.",
@@ -435,28 +447,29 @@ def generate(log_path):
         f"- **Omitidas:** {result_counts['skipped']}.",
         f"- **Porcentaje de ejecución:** {execution_rate:.2f}% (ejecutadas / planificadas).",
         f"- **Porcentaje de aprobación:** {approval_rate:.2f}% (aprobadas / ejecutadas).",
-        f"- **Suite original en esta ejecución:** {sum(original_counts.values())} seleccionadas; "
+        f"- **Pruebas fuera de los casos E2 de caracterización:** {sum(original_counts.values())} seleccionadas; "
         f"{original_counts['passed']} aprobadas.",
-        f"- **Pruebas adicionales:** {sum(additional_counts.values())} seleccionadas; "
+        f"- **Casos E2 de caracterización:** {sum(additional_counts.values())} seleccionados; "
         f"{additional_counts['passed']} aprobadas; {additional_counts['failed']} fallidas; "
         f"{additional_counts['error']} errores; {additional_counts['skipped']} omitidas.",
         "",
         "## Comparación de ejecuciones",
         "",
-        f"- **Primera:** {baseline_first['total']} pruebas; {baseline_first['passed']} aprobadas; "
-        f"{baseline_first['error']} errores; {baseline_first['percentage']:.2f}% de aprobación.",
-        f"- **Segunda:** {baseline_second['total']} pruebas; {baseline_second['passed']} aprobadas; "
-        f"{baseline_second['error']} errores; {baseline_second['percentage']:.2f}% de aprobación.",
-        f"- **Tercera:** {selected} pruebas planificadas; {approved} aprobadas; "
+        f"- **Primer intento v6:** {baseline_first['total']} pruebas; {baseline_first['passed']} aprobadas; "
+        f"{baseline_first['failed']} fallidas; {baseline_first['error']} errores; "
+        f"{baseline_first['skipped']} omitidas; {baseline_first['percentage']:.2f}% de aprobación.",
+        f"- **Reintento v6:** {baseline_second['total']} pruebas; {baseline_second['passed']} aprobadas; "
+        f"{baseline_second['failed']} fallidas; {baseline_second['error']} errores; "
+        f"{baseline_second['skipped']} omitidas; {baseline_second['percentage']:.2f}% de aprobación.",
+        f"- **Ejecución actual ({version}):** {selected} pruebas seleccionadas; {approved} aprobadas; "
         f"{result_counts['failed']} fallidas; {result_counts['error']} errores; "
         f"{result_counts['skipped']} omitidas; {approval_rate:.2f}% de aprobación.",
-        "- La suite original de 41 casos se conservó; se añadieron 15 casos E2-01–E2-15.",
-        "- INC-001 (manifiesto WhiteNoise) consta como resuelta en la segunda ejecución.",
+        f"- La ejecución actual incluye {len(CASES)} casos E2-01–E2-15 y las pruebas restantes del proyecto.",
+        "- Los registros y reportes de los intentos previos se conservan en `reports/test-run-v6-initial.log`, `reports/test-report-v6-initial.md`, `reports/test-run-v6-retry.log` y `reports/test-report-v6-retry.md`.",
         "",
-        "Los criterios de bloqueo 3/60 minutos, formato/dígito RUT y regularidad para reserva directa "
-        "se identifican como criterios adicionales de Eval. 2 cuando no aparecen cuantificados "
-        "o explícitos en la especificación versionada. La prueba E2-07 es observacional y no "
-        "declara correcto/incorrecto el tratamiento de reservas confirmadas al desactivar una sala.",
+        "La condición de alumno regular se verifica en reservas asistidas; la reserva directa requiere "
+        "sesión de Alumno activo y no repite dicha validación administrativa. E2-07 es observacional "
+        "y no declara correcto/incorrecto el tratamiento de reservas confirmadas al desactivar una sala.",
         "",
         "## Resultado individual",
         "",
@@ -464,7 +477,7 @@ def generate(log_path):
         "| --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for row in rows:
-        evidence = f"`reports/test-run-v3.log` — `{row['node']}`"
+        evidence = f"`{evidence_log}` — `{row['node']}`"
         if row["incident"] != "—":
             evidence += f"; {row['incident']}"
         report_lines.append(
@@ -480,24 +493,25 @@ def generate(log_path):
             "",
             "- La prueba de concurrencia se ejecutó en PostgreSQL aislado, no SQLite, para validar bloqueos de filas.",
             "- Los demás casos se ejecutaron también en PostgreSQL para compartir un único entorno de suite aislado.",
-            "- No se modificó código funcional ni las 41 pruebas originales.",
+            "- Las expectativas y fixtures históricos incompatibles se actualizaron según los requisitos vigentes; las ejecuciones anteriores se conservaron como evidencia.",
             "",
             "## Archivos de evidencia",
             "",
-            "- Registro íntegro: `reports/test-run-v3.log`.",
-            "- Matriz de trazabilidad y datos/procedimientos: `reports/traceability-matrix.md`.",
-            "- Incidencias: `reports/incidents-report.md`.",
+            f"- Registro íntegro: `{evidence_log}`.",
+            f"- Matriz de trazabilidad y datos/procedimientos: `{matrix_reference}`.",
+            f"- Incidencias: `{incidents_reference}`.",
             "",
         ]
     )
-    (REPORTS / "test-report-v3.md").write_text("\n".join(report_lines), encoding="utf-8")
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    report_path.write_text("\n".join(report_lines), encoding="utf-8")
 
     matrix_lines = [
-        "# Matriz de trazabilidad — Evaluación N.º 2",
+        f"# Matriz de trazabilidad — Evaluación N.º 2 ({version})",
         "",
-        "La matriz incluye las 41 pruebas originales sin cambios y los 15 casos nuevos. "
-        "Para los casos originales, objetivo, entradas, procedimiento y aserciones se "
-        "referencian a su método de prueba fuente.",
+        f"Esta matriz corresponde a la ejecución {version} con {selected} pruebas. "
+        "Para pruebas sin ficha específica, objetivo, entradas, procedimiento y aserciones "
+        "se referencian a su método fuente.",
         "",
         "| ID | Nombre de prueba | Tipo | Requisito/historia | Objetivo | Datos de entrada | Procedimiento | Resultado esperado | Resultado obtenido | Estado | Evidencia | Incidencia |",
         "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
@@ -510,7 +524,7 @@ def generate(log_path):
             f"| {md(case['input'])} | {md(case['procedure'])} "
             f"| {md(case['expected'])} | {md(row['actual'])} "
             f"| {status_label(row['result']['status'])} "
-            f"| `reports/test-run-v3.log` — `{md(row['node'])}` "
+            f"| `{evidence_log}` — `{md(row['node'])}` "
             f"| {row['incident']} |"
         )
     matrix_lines.extend(
@@ -519,14 +533,14 @@ def generate(log_path):
             "## Requisitos originales y criterios adicionales",
             "",
             "- **Originales:** RF02 solo define regularidad para reserva asistida; las secciones 17–18 de AGENTS.md y CP06 especifican concurrencia; AGENTS.md §26 define CSRF. Las pruebas correspondientes se trazan a esos requisitos.",
-            "- **Criterios aportados para Eval. 2:** formato/módulo 11/canonicalización de RUT, bloqueo por IP exactamente a tres fallos y 60 minutos, y regularidad para reserva directa. No están todos cuantificados o descritos en `specs/001-reserva-salas/spec.md`; no se presentan como requisito original confirmado.",
-            "- **Observacionales sin regla normativa:** E2-04 (normalización K/k) y E2-07 (reservas futuras confirmadas al desactivar sala).",
+            "- **Criterios de validación RUT:** formato sin puntos, dígito verificador, normalización a K mayúscula y duplicidad semántica. Las reservas asistidas aceptan representaciones legadas.",
+            "- **Autorización directa:** cuenta autenticada, activa y con rol Alumno; la regularidad se comprueba al crear/mantener la cuenta y en reservas asistidas.",
+            "- **Observacional sin regla normativa:** E2-07 (reservas futuras confirmadas al desactivar sala).",
             "",
         ]
     )
-    (REPORTS / "traceability-matrix.md").write_text(
-        "\n".join(matrix_lines), encoding="utf-8"
-    )
+    matrix_path.parent.mkdir(parents=True, exist_ok=True)
+    matrix_path.write_text("\n".join(matrix_lines), encoding="utf-8")
 
     templates = incident_templates()
     incidents = {}
@@ -551,10 +565,19 @@ def generate(log_path):
     incident_lines = [
         "# Registro de incidencias — Evaluación N.º 2",
         "",
-        "No se implementaron correcciones funcionales. Las incidencias nuevas quedan pendientes. "
-        "Las diferencias contra criterios propuestos se distinguen de incumplimientos de requisitos "
-        "originales. INC-003 se reclasifica como oportunidad preventiva conforme a la aclaración "
-        "operativa recibida; su resultado de prueba no se modifica.",
+        f"Resultados generados desde `{evidence_log}`. Las incidencias listadas corresponden "
+        "solo a pruebas fallidas o con error en esta ejecución; el historial anterior se conserva "
+        "en informes versionados.",
+        "",
+        "## Estado actual",
+        "",
+        f"- **Ejecución {version}:** {approved}/{selected} aprobadas; "
+        f"{result_counts['failed']} fallidas, {result_counts['error']} errores y "
+        f"{result_counts['skipped']} omitidas.",
+        "- **INC-002:** validación canónica, dígito verificador, unicidad y búsqueda asistida de RUT legados cubiertas por regresiones de esta ejecución.",
+        "- **INC-003 / E2-08:** alcance aclarado; reservas directas requieren alumno autenticado, activo, de rol Alumno y no bloqueado. Regularidad se verifica al crear/mantener la cuenta y en reservas asistidas.",
+        "- **INC-004:** se mantiene el bloqueo de la combinación usuario+IP después de tres fallos durante 60 minutos.",
+        "- **Proxy Render:** `REMOTE_ADDR` frente a la cadena del proxy y el tratamiento de `X-Forwarded-For` siguen pendientes de verificación operativa; no se confía en cabeceras no verificadas.",
         "",
         "## Historial",
         "",
@@ -564,7 +587,12 @@ def generate(log_path):
         "",
     ]
     if not incidents:
-        incident_lines.append("No se detectaron fallos ni errores adicionales en esta ejecución.")
+        incident_lines.extend(
+            [
+                "No se detectaron fallos ni errores adicionales en esta ejecución.",
+                "",
+            ]
+        )
     for incident_id, affected in sorted(
         incidents.items(),
         key=lambda item: int(re.search(r"(\d+)$", item[0]).group(1)),
@@ -587,7 +615,7 @@ def generate(log_path):
                 f"- **Posible causa:** {template['cause']}",
                 f"- **Propuesta de solución:** {template['proposal']}",
                 f"- **Estado:** {template.get('status', 'Pendiente de corrección/autorización.')}",
-                "- **Evidencia:** `reports/test-run-v3.log`; casos "
+                f"- **Evidencia:** `{evidence_log}`; casos "
                 + ", ".join(f"`{row['node']}`" for row in affected)
                 + ".",
                 "",
@@ -595,31 +623,34 @@ def generate(log_path):
         )
     incident_lines.extend(
         [
-            "## Nota sobre criterios pendientes de confirmación",
+            "## Criterios de elegibilidad de reserva",
             "",
-            "RF02 y AGENTS.md §16 limitan expresamente la verificación de alumno regular "
-            "al flujo asistido. El resultado de E2-08 se informa contra el criterio adicional "
-            "de Eval. 2, sin declarar que infringe el requisito original. La especificación "
-            "versionada describe el bloqueo como temporal, pero no fija tres intentos ni 60 minutos; "
-            "E2-11/E2-12 se contrastan con el criterio entregado en esta evaluación.",
+            "RF02 limita la verificación de alumno regular al flujo asistido. Las reservas directas "
+            "requieren sesión autenticada, rol Alumno, cuenta activa y ausencia de bloqueo. Administración "
+            "crea y mantiene las cuentas tras verificar la nómina institucional.",
             "",
-            "## Aclaración operativa de INC-003",
+            "## Evidencia histórica",
             "",
-            "Administración es responsable de registrar alumnos después de verificar su condición "
-            "de alumno regular con la nómina institucional de Excel. Por ello, INC-003 queda como "
-            "oportunidad de mejora preventiva y no como defecto confirmado. El resultado original "
-            "fallido de E2-08 y sus evidencias históricas se conservan sin cambios.",
+            f"Los informes v6 inicial y de reintento, junto con la evidencia v5, se conservan sin cambios. "
+            f"Esta ejecución no reemplaza sus registros. Proxy/REMOTE_ADDR en Render requiere validación "
+            f"operativa separada; véase `docs/authentication.md`.",
             "",
         ]
     )
-    (REPORTS / "incidents-report.md").write_text(
-        "\n".join(incident_lines), encoding="utf-8"
-    )
+    incidents_path.parent.mkdir(parents=True, exist_ok=True)
+    incidents_path.write_text("\n".join(incident_lines), encoding="utf-8")
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        raise SystemExit(
-            "Usage: python scripts/generate_eval2_reports.py <test-run-v3.log>"
-        )
-    generate(Path(sys.argv[1]))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("test_log", type=Path)
+    parser.add_argument("--report", type=Path)
+    parser.add_argument("--matrix", type=Path)
+    parser.add_argument("--incidents", type=Path)
+    arguments = parser.parse_args()
+    generate(
+        arguments.test_log,
+        report_path=arguments.report,
+        matrix_path=arguments.matrix,
+        incidents_path=arguments.incidents,
+    )

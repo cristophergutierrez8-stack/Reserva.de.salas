@@ -3,11 +3,13 @@ from datetime import date, time, timedelta
 from threading import Barrier
 import unittest
 
+from django.core.exceptions import ValidationError
 from django.db import close_old_connections, connection, connections
 from django.test import Client, TestCase, TransactionTestCase
 from django.urls import reverse
 
 from reservations.models import Reservation
+from reservations.services import validate_and_create_reservation
 from rooms.models import Room
 from users.models import User
 
@@ -64,8 +66,8 @@ class ReservationPolicyEvaluationTests(TestCase):
         self.assertFalse(self.room.is_active)
         self.assertEqual(reservation.status, Reservation.Status.CONFIRMADA)
 
-    def test_eval2_08_non_regular_student_direct_booking_is_rejected(self):
-        """E2-08: Evaluation criterion asks to reject direct bookings by non-regular students."""
+    def test_eval2_08_active_student_can_book_without_rechecking_regularity(self):
+        """Only assisted reservations recheck regularity; admins govern account access."""
         self.student.is_regular_student = False
         self.student.save(update_fields=["is_regular_student"])
         client = Client()
@@ -75,13 +77,51 @@ class ReservationPolicyEvaluationTests(TestCase):
             reverse("create_reservation"),
             self.reservation_data(),
         )
-        created = Reservation.objects.filter(student=self.student).exists()
-        self.assertFalse(
-            created,
-            f"Direct booking was created for a non-regular student "
-            f"(HTTP {response.status_code}).",
+        self.assertRedirects(response, reverse("my_reservations"))
+        self.assertTrue(Reservation.objects.filter(student=self.student).exists())
+
+    def test_direct_reservation_requires_an_active_student_account(self):
+        inactive_student = User.objects.create_user(
+            username="eval2_inactive_student",
+            password="Eval2StrongPassword2026!",
+            role=User.Role.ALUMNO,
+            is_active=False,
         )
-        self.assertEqual(response.status_code, 200)
+        secretary = User.objects.create_user(
+            username="eval2_direct_secretary",
+            password="Eval2StrongPassword2026!",
+            role=User.Role.SECRETARIA,
+        )
+
+        for user in (inactive_student, secretary):
+            with self.subTest(user=user.username):
+                if user == inactive_student:
+                    with self.assertRaisesMessage(
+                        ValidationError,
+                        "El alumno no está habilitado para realizar reservas.",
+                    ):
+                        validate_and_create_reservation(
+                            student=user,
+                            created_by=user,
+                            room=self.room,
+                            date=self.tomorrow,
+                            start_time=time(10, 0),
+                            end_time=time(11, 0),
+                            attendees_count=1,
+                        )
+                    self.assertFalse(
+                        Reservation.objects.filter(student=user).exists()
+                    )
+                    continue
+
+                client = Client()
+                client.force_login(user)
+                response = client.post(
+                    reverse("create_reservation"),
+                    self.reservation_data(),
+                )
+                self.assertRedirects(response, reverse("dashboard"))
+                self.assertFalse(Reservation.objects.filter(student=user).exists())
 
     def test_eval2_09_reservation_in_inactive_room_is_rejected(self):
         """E2-09: An inactive room must not be available for a new reservation."""

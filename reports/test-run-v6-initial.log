@@ -1,0 +1,251 @@
+Creating test database for alias 'default' ('test_reserva_eval2')...
+Found 82 test(s).
+Operations to perform:
+  Synchronize unmigrated apps: messages, staticfiles
+  Apply all migrations: admin, audit, auth, axes, contenttypes, reservations, rooms, sessions, users
+Synchronizing apps without migrations:
+  Creating tables...
+    Running deferred SQL...
+Running migrations:
+  Applying contenttypes.0001_initial... OK
+  Applying contenttypes.0002_remove_content_type_name... OK
+  Applying auth.0001_initial... OK
+  Applying auth.0002_alter_permission_name_max_length... OK
+  Applying auth.0003_alter_user_email_max_length... OK
+  Applying auth.0004_alter_user_username_opts... OK
+  Applying auth.0005_alter_user_last_login_null... OK
+  Applying auth.0006_require_contenttypes_0002... OK
+  Applying auth.0007_alter_validators_add_error_messages... OK
+  Applying auth.0008_alter_user_username_max_length... OK
+  Applying auth.0009_alter_user_last_name_max_length... OK
+  Applying auth.0010_alter_group_name_max_length... OK
+  Applying auth.0011_update_proxy_permissions... OK
+  Applying auth.0012_alter_user_first_name_max_length... OK
+  Applying users.0001_initial... OK
+  Applying admin.0001_initial... OK
+  Applying admin.0002_logentry_remove_auto_add... OK
+  Applying admin.0003_logentry_add_action_flag_choices... OK
+  Applying audit.0001_initial... OK
+  Applying audit.0002_initial... OK
+  Applying axes.0001_initial... OK
+  Applying axes.0002_auto_20151217_2044... OK
+  Applying axes.0003_auto_20160322_0929... OK
+  Applying axes.0004_auto_20181024_1538... OK
+  Applying axes.0005_remove_accessattempt_trusted... OK
+  Applying axes.0006_remove_accesslog_trusted... OK
+  Applying axes.0007_alter_accessattempt_unique_together... OK
+  Applying axes.0008_accessfailurelog... OK
+  Applying axes.0009_add_session_hash... OK
+  Applying axes.0010_accessattemptexpiration... OK
+  Applying rooms.0001_initial... OK
+  Applying reservations.0001_initial... OK
+  Applying reservations.0002_initial... OK
+  Applying sessions.0001_initial... OK
+System check identified no issues (0 silenced).
+test_cp12_filtro_no_interpreta_entrada_como_sql (audit.tests.ReportsTests.test_cp12_filtro_no_interpreta_entrada_como_sql) ... ok
+test_cp22_reportes_filtran_por_fecha_y_sala_y_calculan_indicadores (audit.tests.ReportsTests.test_cp22_reportes_filtran_por_fecha_y_sala_y_calculan_indicadores) ... ok
+test_reportes_son_restringidos_por_rol_y_administracion_puede_acceder (audit.tests.ReportsTests.test_reportes_son_restringidos_por_rol_y_administracion_puede_acceder) ... ok
+test_eval2_13_student_cannot_read_or_cancel_other_students_reservation (reservations.test_eval2_additional.ReservationOwnershipEvaluationTests.test_eval2_13_student_cannot_read_or_cancel_other_students_reservation)
+E2-13: Students may read/cancel only their own reservations. ... ok
+test_direct_reservation_requires_an_active_student_account (reservations.test_eval2_additional.ReservationPolicyEvaluationTests.test_direct_reservation_requires_an_active_student_account) ... 
+  test_direct_reservation_requires_an_active_student_account (reservations.test_eval2_additional.ReservationPolicyEvaluationTests.test_direct_reservation_requires_an_active_student_account) (user='eval2_inactive_student') ... FAIL
+test_eval2_07_observes_deactivation_with_confirmed_future_booking (reservations.test_eval2_additional.ReservationPolicyEvaluationTests.test_eval2_07_observes_deactivation_with_confirmed_future_booking)
+E2-07: Observe deactivation; no normative cancellation rule is specified. ... ok
+test_eval2_08_active_student_can_book_without_rechecking_regularity (reservations.test_eval2_additional.ReservationPolicyEvaluationTests.test_eval2_08_active_student_can_book_without_rechecking_regularity)
+Only assisted reservations recheck regularity; admins govern account access. ... ok
+test_eval2_09_reservation_in_inactive_room_is_rejected (reservations.test_eval2_additional.ReservationPolicyEvaluationTests.test_eval2_09_reservation_in_inactive_room_is_rejected)
+E2-09: An inactive room must not be available for a new reservation. ... ok
+test_cp03_consulta_de_disponibilidad_requiere_login_y_muestra_reservas (reservations.tests.ReservationBusinessRulesTests.test_cp03_consulta_de_disponibilidad_requiere_login_y_muestra_reservas) ... ok
+test_cp04_crear_reserva_valida (reservations.tests.ReservationBusinessRulesTests.test_cp04_crear_reserva_valida)
+CP04: Creación exitosa de reserva directa con todos los datos válidos. ... ok
+test_cp05_capacidad_maxima_excedida (reservations.tests.ReservationBusinessRulesTests.test_cp05_capacidad_maxima_excedida)
+CP05: Rechazo si la cantidad de asistentes supera la capacidad de la sala. ... ok
+test_cp06_limite_diario_2_reservas (reservations.tests.ReservationBusinessRulesTests.test_cp06_limite_diario_2_reservas)
+CP06: Rechazo si el alumno intenta realizar una 3ª reserva en el mismo día. ... ok
+test_cp07_conflicto_de_sala_ocupada (reservations.tests.ReservationBusinessRulesTests.test_cp07_conflicto_de_sala_ocupada)
+CP07: Rechazo si otra persona intenta reservar la misma sala en horario superpuesto. ... ok
+test_cp08_reservas_simultaneas_mismo_alumno (reservations.tests.ReservationBusinessRulesTests.test_cp08_reservas_simultaneas_mismo_alumno)
+CP08: Rechazo si el mismo alumno intenta tener reservas solapadas en salas distintas. ... ok
+test_cp09_reservas_consecutivas_mismo_alumno (reservations.tests.ReservationBusinessRulesTests.test_cp09_reservas_consecutivas_mismo_alumno)
+CP09: Rechazo si el mismo alumno intenta reservar un bloque inmediatamente consecutivo. ... ok
+test_cp10_cancelacion_exitosa_24_horas (reservations.tests.ReservationBusinessRulesTests.test_cp10_cancelacion_exitosa_24_horas)
+CP10: Cancelación exitosa si faltan 24 horas o más. ... ok
+test_cp11_rechazo_cancelacion_menos_24_horas (reservations.tests.ReservationBusinessRulesTests.test_cp11_rechazo_cancelacion_menos_24_horas)
+CP11: Rechazo de cancelación si faltan menos de 24 horas para el inicio. ... ok
+test_cp13_historial_solo_muestra_reservas_del_alumno (reservations.tests.ReservationBusinessRulesTests.test_cp13_historial_solo_muestra_reservas_del_alumno) ... ok
+test_cp18_cp19_cp20_noshow_y_bloqueo_3_dias (reservations.tests.ReservationBusinessRulesTests.test_cp18_cp19_cp20_noshow_y_bloqueo_3_dias)
+CP18, CP19, CP20: Registro No-Show, aplicación de bloqueo de 3 días y rechazo de nuevas reservas. ... ok
+test_cp21_limita_reserva_a_una_hora_en_formulario_y_backend (reservations.tests.ReservationBusinessRulesTests.test_cp21_limita_reserva_a_una_hora_en_formulario_y_backend) ... ok
+test_cp15_correo_se_envia_despues_de_confirmar_la_reserva (reservations.tests.ReservationConfirmationEmailTests.test_cp15_correo_se_envia_despues_de_confirmar_la_reserva) ... ok
+test_reserva_no_falla_si_el_alumno_no_tiene_correo (reservations.tests.ReservationConfirmationEmailTests.test_reserva_no_falla_si_el_alumno_no_tiene_correo) ... ok
+test_eval2_15_post_without_csrf_token_is_rejected (rooms.test_eval2_security.RoomCSRFEvaluationTests.test_eval2_15_post_without_csrf_token_is_rejected)
+E2-15: State-changing room management POST requires a CSRF token. ... ok
+test_cp17_get_no_cambia_estado_y_post_protegido_actualiza_sala (rooms.tests.RoomStateChangeTests.test_cp17_get_no_cambia_estado_y_post_protegido_actualiza_sala) ... ok
+test_secretaria_no_puede_modificar_estado_de_sala (rooms.tests.RoomStateChangeTests.test_secretaria_no_puede_modificar_estado_de_sala) ... ok
+test_eval2_11_lockout_is_scoped_to_username_and_ip (users.test_eval2_security.AuthenticationPolicyEvaluationTests.test_eval2_11_lockout_is_scoped_to_username_and_ip)
+Failures for other usernames at one IP do not lock out this account. ... AXES: New login failure by {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"}. Created new record in the database.
+AXES: New login failure by {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"}. Created new record in the database.
+AXES: New login failure by {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"}. Created new record in the database.
+ok
+test_eval2_12_lockout_duration_is_sixty_minutes (users.test_eval2_security.AuthenticationPolicyEvaluationTests.test_eval2_12_lockout_duration_is_sixty_minutes)
+E2-12: Proposed lockout duration is 60 minutes. ... ok
+test_eval2_14_secretariat_cannot_manage_users_or_rooms (users.test_eval2_security.SecretariatPermissionEvaluationTests.test_eval2_14_secretariat_cannot_manage_users_or_rooms)
+E2-14: Only authorized administrators can mutate users and rooms. ... ok
+test_eval2_01_rejects_empty_rut_on_student_registration (users.test_eval2_validation.UserValidationEvaluationTests.test_eval2_01_rejects_empty_rut_on_student_registration)
+E2-01: Proposed validation; an empty RUT should be rejected. ... ok
+test_eval2_02_accepts_canonical_rut_and_rejects_dots (users.test_eval2_validation.UserValidationEvaluationTests.test_eval2_02_accepts_canonical_rut_and_rejects_dots)
+E2-02: Proposed format is digits followed by a hyphen and check digit. ... ok
+test_eval2_03_validates_rut_check_digit_with_modulo_11 (users.test_eval2_validation.UserValidationEvaluationTests.test_eval2_03_validates_rut_check_digit_with_modulo_11)
+E2-03: 12345678-5 is valid; the same number ending in 4 is not. ... ok
+test_eval2_04_normalizes_lowercase_k_and_prevents_duplicates (users.test_eval2_validation.UserValidationEvaluationTests.test_eval2_04_normalizes_lowercase_k_and_prevents_duplicates)
+K and k are one canonical RUT identity. ... ok
+test_eval2_05_rejects_duplicate_rut_with_different_format (users.test_eval2_validation.UserValidationEvaluationTests.test_eval2_05_rejects_duplicate_rut_with_different_format)
+E2-05: Proposed canonicalization must prevent equivalent RUT duplicates. ... ok
+test_eval2_06_rejects_duplicate_username (users.test_eval2_validation.UserValidationEvaluationTests.test_eval2_06_rejects_duplicate_username)
+E2-06: The registration form must reject an existing username. ... ok
+test_assisted_reservation_finds_legacy_dotted_rut_using_canonical_input (users.test_inc002_rut_regression.AssistedRutLookupRegressionTests.test_assisted_reservation_finds_legacy_dotted_rut_using_canonical_input) ... ok
+test_model_full_clean_requires_and_normalizes_student_rut (users.test_inc002_rut_regression.RutModelValidationTests.test_model_full_clean_requires_and_normalizes_student_rut) ... ok
+test_editing_student_saves_normalized_rut (users.test_inc002_rut_regression.RutRegistrationRegressionTests.test_editing_student_saves_normalized_rut) ... ok
+test_registration_normalizes_lowercase_k_and_persists_canonical_rut (users.test_inc002_rut_regression.RutRegistrationRegressionTests.test_registration_normalizes_lowercase_k_and_persists_canonical_rut) ... ok
+test_registration_rejects_duplicate_of_legacy_dotted_rut (users.test_inc002_rut_regression.RutRegistrationRegressionTests.test_registration_rejects_duplicate_of_legacy_dotted_rut) ... ok
+test_registration_rejects_empty_format_bad_digit_and_invalid_characters (users.test_inc002_rut_regression.RutRegistrationRegressionTests.test_registration_rejects_empty_format_bad_digit_and_invalid_characters) ... ok
+test_seg01_valid_credentials_sign_in (users.test_inc004_lockout_regression.AuthenticationLockoutRegressionTests.test_seg01_valid_credentials_sign_in) ... ok
+test_seg02_first_incorrect_attempt_is_recorded_without_lockout (users.test_inc004_lockout_regression.AuthenticationLockoutRegressionTests.test_seg02_first_incorrect_attempt_is_recorded_without_lockout) ... AXES: New login failure by {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"}. Created new record in the database.
+ok
+test_seg03_second_incorrect_attempt_does_not_lock (users.test_inc004_lockout_regression.AuthenticationLockoutRegressionTests.test_seg03_second_incorrect_attempt_does_not_lock) ... AXES: New login failure by {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"}. Created new record in the database.
+AXES: Repeated login failure by {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"}. Updated existing record in the database.
+ok
+test_seg04_third_incorrect_attempt_locks_and_shows_clear_message (users.test_inc004_lockout_regression.AuthenticationLockoutRegressionTests.test_seg04_third_incorrect_attempt_locks_and_shows_clear_message) ... AXES: New login failure by {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"}. Created new record in the database.
+AXES: Repeated login failure by {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"}. Updated existing record in the database.
+AXES: Repeated login failure by {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"}. Updated existing record in the database.
+AXES: Locking out {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"} after repeated login failures.
+ok
+test_seg05_fourth_incorrect_attempt_remains_blocked (users.test_inc004_lockout_regression.AuthenticationLockoutRegressionTests.test_seg05_fourth_incorrect_attempt_remains_blocked) ... AXES: New login failure by {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"}. Created new record in the database.
+AXES: Repeated login failure by {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"}. Updated existing record in the database.
+AXES: Repeated login failure by {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"}. Updated existing record in the database.
+AXES: Locking out {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"} after repeated login failures.
+AXES: Repeated login failure by {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"}. Updated existing record in the database.
+AXES: Locking out {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"} after repeated login failures.
+ok
+test_seg06_correct_password_is_rejected_during_lockout (users.test_inc004_lockout_regression.AuthenticationLockoutRegressionTests.test_seg06_correct_password_is_rejected_during_lockout) ... AXES: New login failure by {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"}. Created new record in the database.
+AXES: Repeated login failure by {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"}. Updated existing record in the database.
+AXES: Repeated login failure by {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"}. Updated existing record in the database.
+AXES: Locking out {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"} after repeated login failures.
+AXES: Repeated login failure by {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"}. Updated existing record in the database.
+AXES: Locking out {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"} after repeated login failures.
+ok
+test_seg07_another_student_can_sign_in_from_same_ip (users.test_inc004_lockout_regression.AuthenticationLockoutRegressionTests.test_seg07_another_student_can_sign_in_from_same_ip) ... AXES: New login failure by {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"}. Created new record in the database.
+AXES: Repeated login failure by {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"}. Updated existing record in the database.
+AXES: Repeated login failure by {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"}. Updated existing record in the database.
+AXES: Locking out {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"} after repeated login failures.
+ok
+test_seg08_secretariat_can_sign_in_from_same_ip (users.test_inc004_lockout_regression.AuthenticationLockoutRegressionTests.test_seg08_secretariat_can_sign_in_from_same_ip) ... AXES: New login failure by {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"}. Created new record in the database.
+AXES: Repeated login failure by {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"}. Updated existing record in the database.
+AXES: Repeated login failure by {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"}. Updated existing record in the database.
+AXES: Locking out {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"} after repeated login failures.
+ok
+test_seg09_administrator_can_sign_in_from_same_ip (users.test_inc004_lockout_regression.AuthenticationLockoutRegressionTests.test_seg09_administrator_can_sign_in_from_same_ip) ... AXES: New login failure by {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"}. Created new record in the database.
+AXES: Repeated login failure by {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"}. Updated existing record in the database.
+AXES: Repeated login failure by {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"}. Updated existing record in the database.
+AXES: Locking out {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"} after repeated login failures.
+ok
+test_seg10_same_user_can_sign_in_from_a_different_ip (users.test_inc004_lockout_regression.AuthenticationLockoutRegressionTests.test_seg10_same_user_can_sign_in_from_a_different_ip) ... AXES: New login failure by {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"}. Created new record in the database.
+AXES: Repeated login failure by {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"}. Updated existing record in the database.
+AXES: Repeated login failure by {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"}. Updated existing record in the database.
+AXES: Locking out {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"} after repeated login failures.
+ok
+test_seg11_pair_remains_locked_before_sixty_minutes (users.test_inc004_lockout_regression.AuthenticationLockoutRegressionTests.test_seg11_pair_remains_locked_before_sixty_minutes) ... AXES: New login failure by {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"}. Created new record in the database.
+AXES: Repeated login failure by {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"}. Updated existing record in the database.
+AXES: Repeated login failure by {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"}. Updated existing record in the database.
+AXES: Locking out {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"} after repeated login failures.
+AXES: Repeated login failure by {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"}. Updated existing record in the database.
+AXES: Locking out {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"} after repeated login failures.
+ok
+test_seg12_pair_unlocks_after_sixty_minutes (users.test_inc004_lockout_regression.AuthenticationLockoutRegressionTests.test_seg12_pair_unlocks_after_sixty_minutes) ... AXES: New login failure by {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"}. Created new record in the database.
+AXES: Repeated login failure by {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"}. Updated existing record in the database.
+AXES: Repeated login failure by {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"}. Updated existing record in the database.
+AXES: Locking out {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"} after repeated login failures.
+ok
+test_seg13_success_resets_consecutive_failure_counter (users.test_inc004_lockout_regression.AuthenticationLockoutRegressionTests.test_seg13_success_resets_consecutive_failure_counter) ... AXES: New login failure by {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"}. Created new record in the database.
+AXES: New login failure by {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"}. Created new record in the database.
+AXES: Repeated login failure by {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"}. Updated existing record in the database.
+AXES: Repeated login failure by {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"}. Updated existing record in the database.
+AXES: Locking out {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"} after repeated login failures.
+ok
+test_seg14_attempt_and_lockout_logs_do_not_store_passwords (users.test_inc004_lockout_regression.AuthenticationLockoutRegressionTests.test_seg14_attempt_and_lockout_logs_do_not_store_passwords) ... AXES: New login failure by {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"}. Created new record in the database.
+AXES: Repeated login failure by {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"}. Updated existing record in the database.
+AXES: Repeated login failure by {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"}. Updated existing record in the database.
+AXES: Locking out {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"} after repeated login failures.
+ok
+test_seg15_client_forwarded_ip_headers_cannot_evade_lockout (users.test_inc004_lockout_regression.AuthenticationLockoutRegressionTests.test_seg15_client_forwarded_ip_headers_cannot_evade_lockout) ... AXES: New login failure by {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"}. Created new record in the database.
+AXES: Repeated login failure by {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"}. Updated existing record in the database.
+AXES: Repeated login failure by {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"}. Updated existing record in the database.
+AXES: Locking out {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"} after repeated login failures.
+AXES: Repeated login failure by {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"}. Updated existing record in the database.
+AXES: Locking out {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"} after repeated login failures.
+ok
+test_administrator_can_create_and_role_accounts_can_log_in (users.test_rut_compatibility_regression.RutCompatibleAccountFlowTests.test_administrator_can_create_and_role_accounts_can_log_in) ... ok
+test_secretariat_permissions_remain_restricted_with_valid_rut_fixtures (users.test_rut_compatibility_regression.RutCompatibleAccountFlowTests.test_secretariat_permissions_remain_restricted_with_valid_rut_fixtures) ... ok
+test_student_rut_cannot_be_changed_to_invalid_value (users.test_rut_compatibility_regression.RutCompatibleAccountFlowTests.test_student_rut_cannot_be_changed_to_invalid_value) ... ok
+test_user_creation_still_requires_a_valid_explicit_password (users.test_rut_compatibility_regression.RutCompatibleAccountFlowTests.test_user_creation_still_requires_a_valid_explicit_password) ... ok
+test_admin_navigation_shows_management_links (users.tests.AdditionalViewsAndPermissionsIntegrationTests.test_admin_navigation_shows_management_links) ... ok
+test_alumno_no_puede_acceder_a_rutas_secretaria_admin (users.tests.AdditionalViewsAndPermissionsIntegrationTests.test_alumno_no_puede_acceder_a_rutas_secretaria_admin) ... ok
+test_dashboard_includes_secure_logout_form (users.tests.AdditionalViewsAndPermissionsIntegrationTests.test_dashboard_includes_secure_logout_form) ... ok
+test_password_change_requires_policy_and_updates_hash (users.tests.AdditionalViewsAndPermissionsIntegrationTests.test_password_change_requires_policy_and_updates_hash) ... ok
+test_reserva_asistida_secretaria_por_rut (users.tests.AdditionalViewsAndPermissionsIntegrationTests.test_reserva_asistida_secretaria_por_rut) ... ok
+test_secretaria_no_puede_gestionar_usuarios (users.tests.AdditionalViewsAndPermissionsIntegrationTests.test_secretaria_no_puede_gestionar_usuarios) ... ok
+test_usuario_inactivo_no_puede_iniciar_sesion (users.tests.AdditionalViewsAndPermissionsIntegrationTests.test_usuario_inactivo_no_puede_iniciar_sesion) ... AXES: New login failure by {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"}. Created new record in the database.
+ok
+test_bootstrap_false_does_not_reset_admin_attempts (users.tests.InitialAdminBootstrapCommandTests.test_bootstrap_false_does_not_reset_admin_attempts) ... ok
+test_creates_only_the_initial_admin_with_hashed_password (users.tests.InitialAdminBootstrapCommandTests.test_creates_only_the_initial_admin_with_hashed_password) ... ok
+test_existing_administrator_role_does_not_prevent_creation_of_configured_admin (users.tests.InitialAdminBootstrapCommandTests.test_existing_administrator_role_does_not_prevent_creation_of_configured_admin) ... ok
+test_existing_locked_admin_attempts_are_reset_without_changing_permissions (users.tests.InitialAdminBootstrapCommandTests.test_existing_locked_admin_attempts_are_reset_without_changing_permissions) ... ok
+test_existing_non_admin_username_causes_error_without_modification (users.tests.InitialAdminBootstrapCommandTests.test_existing_non_admin_username_causes_error_without_modification) ... ok
+test_false_or_missing_flag_does_not_create_users (users.tests.InitialAdminBootstrapCommandTests.test_false_or_missing_flag_does_not_create_users) ... ok
+test_other_administrator_does_not_prevent_creation_of_configured_admin (users.tests.InitialAdminBootstrapCommandTests.test_other_administrator_does_not_prevent_creation_of_configured_admin) ... ok
+test_password_must_satisfy_current_validators (users.tests.InitialAdminBootstrapCommandTests.test_password_must_satisfy_current_validators) ... ok
+test_repeat_run_resets_existing_admin_password_without_changing_permissions (users.tests.InitialAdminBootstrapCommandTests.test_repeat_run_resets_existing_admin_password_without_changing_permissions) ... ok
+test_unblocked_admin_preserves_other_axes_attempts (users.tests.InitialAdminBootstrapCommandTests.test_unblocked_admin_preserves_other_axes_attempts) ... ok
+test_cp02_bloquea_intentos_fallidos_y_registra_la_peticion (users.tests.LoginAttemptProtectionTests.test_cp02_bloquea_intentos_fallidos_y_registra_la_peticion) ... AXES: New login failure by {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"}. Created new record in the database.
+AXES: Repeated login failure by {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"}. Updated existing record in the database.
+AXES: Locking out {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"} after repeated login failures.
+AXES: Repeated login failure by {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"}. Updated existing record in the database.
+AXES: Locking out {username: "********************", ip_address: "********************", user_agent: "<unknown>", path_info: "/login/"} after repeated login failures.
+ok
+test_admin_can_create_login_and_authorize_accounts_by_role (users.tests.ViewsAndPermissionsIntegrationTests.test_admin_can_create_login_and_authorize_accounts_by_role) ... FAIL
+test_duracion_maxima_informada_en_formularios_de_reserva (users.tests.ViewsAndPermissionsIntegrationTests.test_duracion_maxima_informada_en_formularios_de_reserva) ... ok
+test_login_logout_flow (users.tests.ViewsAndPermissionsIntegrationTests.test_login_logout_flow) ... ok
+test_user_creation_requires_explicit_password (users.tests.ViewsAndPermissionsIntegrationTests.test_user_creation_requires_explicit_password) ... ok
+test_eval2_10_concurrent_same_slot_creates_one_reservation (reservations.test_eval2_additional.ReservationConcurrencyEvaluationTests.test_eval2_10_concurrent_same_slot_creates_one_reservation)
+E2-10: PostgreSQL should serialize concurrent requests for one room slot. ... ok
+
+======================================================================
+FAIL: test_direct_reservation_requires_an_active_student_account (reservations.test_eval2_additional.ReservationPolicyEvaluationTests.test_direct_reservation_requires_an_active_student_account) (user='eval2_inactive_student')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspaces/Reserva.de.salas/copilot-worktrees/Reserva.de.salas/glowing-happiness/reservations/test_eval2_additional.py", line 102, in test_direct_reservation_requires_an_active_student_account
+    self.assertRedirects(response, reverse("dashboard"))
+  File "/tmp/reserva-v6-venv/lib/python3.12/site-packages/django/test/testcases.py", line 566, in assertRedirects
+    self.assertURLEqual(
+  File "/tmp/reserva-v6-venv/lib/python3.12/site-packages/django/test/testcases.py", line 591, in assertURLEqual
+    self.assertEqual(
+AssertionError: '/login/?next=%2Freservas%2Fnueva%2F' != '/dashboard/'
+- /login/?next=%2Freservas%2Fnueva%2F
++ /dashboard/
+ : Response redirected to '/login/?next=/reservas/nueva/', expected '/dashboard/'Expected '/login/?next=/reservas/nueva/' to equal '/dashboard/'.
+
+======================================================================
+FAIL: test_admin_can_create_login_and_authorize_accounts_by_role (users.tests.ViewsAndPermissionsIntegrationTests.test_admin_can_create_login_and_authorize_accounts_by_role)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspaces/Reserva.de.salas/copilot-worktrees/Reserva.de.salas/glowing-happiness/users/tests.py", line 172, in test_admin_can_create_login_and_authorize_accounts_by_role
+    self.assertRedirects(response, reverse('user_list'))
+  File "/tmp/reserva-v6-venv/lib/python3.12/site-packages/django/test/testcases.py", line 512, in assertRedirects
+    self.assertEqual(
+AssertionError: 200 != 302 : Response didn't redirect as expected: Response code was 200 (expected 302)
+
+----------------------------------------------------------------------
+Ran 82 tests in 39.244s
+
+FAILED (failures=2)
+Destroying test database for alias 'default' ('test_reserva_eval2')...

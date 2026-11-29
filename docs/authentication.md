@@ -18,7 +18,9 @@ The user-facing lockout response uses `templates/users/lockout.html`. Axes recor
 
 Axes resolves the request address from `REMOTE_ADDR` only, through `AXES_IPWARE_META_PRECEDENCE_ORDER = ('REMOTE_ADDR',)`. Client-provided `X-Forwarded-For` and similar headers are not trusted as lockout identifiers. SEG-15 verifies that changing such a header does not change the stored address or evade the pair lockout.
 
-This test environment cannot verify the public deployment's reverse-proxy behavior. Before deployment, confirm that the trusted proxy provides the intended client address in the server's `REMOTE_ADDR`, and that the application cannot be reached through an alternate path that bypasses that proxy. Do not start trusting a forwarded header unless the trusted proxy chain and overwrite/append behavior have been verified and direct client spoofing is excluded.
+Render documents that inbound web-service requests are forwarded to the service port and that the service is not directly reachable over the public internet ([Render web services](https://render.com/docs/web-services)). The Django production setting also trusts `X-Forwarded-Proto` to determine HTTPS, so that header must remain controlled by Render's proxy.
+
+The documentation available for this review does not establish whether Render overwrites or appends client-supplied `X-Forwarded-For`, nor whether the resulting socket peer in `REMOTE_ADDR` is the original client or Render's proxy. Therefore, the current Axes setting safely ignores spoofable forwarding headers but cannot be claimed to distinguish actual client IPs on Render. Verify the header behavior using Render's documented proxy behavior or a controlled staging deployment before changing the setting; never trust the leftmost forwarded value without establishing the trusted-proxy chain and parsing rules.
 
 ## Residual risk
 

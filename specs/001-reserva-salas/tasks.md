@@ -41,6 +41,7 @@
 - [x] T30 Crear reserva.
 - [x] T31 Concurrencia/duplicidad.
 - [x] T59 Duración máxima de 1 hora por reserva directa y asistida (CP21).
+- [x] T66 Validar sesión, rol Alumno y cuenta activa en reservas directas.
 
 ## Cancelación e historial
 - [x] T32 Historial.

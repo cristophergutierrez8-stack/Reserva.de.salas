@@ -71,25 +71,22 @@ class UserValidationEvaluationTests(TestCase):
         )
         self.assertEqual(invalid.status_code, 200)
 
-    def test_eval2_04_observes_upper_and_lowercase_k_handling(self):
-        """E2-04: Characterize K/k handling without imposing normalization policy."""
-        observations = []
-        for username, rut in (
-            ("eval2_rut_upper_k", "10000013-K"),
-            ("eval2_rut_lower_k", "10000013-k"),
-        ):
-            response = self.register_user(username, rut)
-            stored = User.objects.filter(username=username).first()
-            observations.append((rut, response.status_code, stored.rut if stored else None))
-            self.assertEqual(bool(stored), response.status_code == 302)
-
+    def test_eval2_04_normalizes_lowercase_k_and_prevents_duplicates(self):
+        """K and k are one canonical RUT identity."""
+        uppercase = self.register_user("eval2_rut_upper_k", "10000013-K")
+        self.assertEqual(uppercase.status_code, 302)
         self.assertEqual(
-            observations,
-            [
-                ("10000013-K", 302, "10000013-K"),
-                ("10000013-k", 302, "10000013-k"),
-            ],
+            User.objects.get(username="eval2_rut_upper_k").rut,
+            "10000013-K",
         )
+
+        lowercase_duplicate = self.register_user(
+            "eval2_rut_lower_k",
+            "10000013-k",
+        )
+        self.assertEqual(lowercase_duplicate.status_code, 200)
+        self.assertIn("rut", lowercase_duplicate.context["form"].errors)
+        self.assertFalse(User.objects.filter(username="eval2_rut_lower_k").exists())
 
     def test_eval2_05_rejects_duplicate_rut_with_different_format(self):
         """E2-05: Proposed canonicalization must prevent equivalent RUT duplicates."""

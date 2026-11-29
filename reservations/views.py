@@ -56,6 +56,13 @@ def availability_view(request):
 @login_required
 def create_reservation_view(request):
     """Creación de reserva directa por Alumno."""
+    if request.user.role != User.Role.ALUMNO or not request.user.is_active:
+        messages.error(
+            request,
+            "Solo los alumnos activos pueden realizar reservas directas.",
+        )
+        return redirect('dashboard')
+
     if request.user.is_blocked():
         blocked_str = request.user.blocked_until.strftime('%d/%m/%Y a las %H:%M')
         messages.error(request, f"No puede realizar reservas. Tiene un bloqueo vigente hasta {blocked_str}.")
