@@ -93,3 +93,20 @@ Esta matriz corresponde a la ejecución v6 con 82 pruebas. Para pruebas sin fich
 - **Criterios de validación RUT:** formato sin puntos, dígito verificador, normalización a K mayúscula y duplicidad semántica. Las reservas asistidas aceptan representaciones legadas.
 - **Autorización directa:** cuenta autenticada, activa y con rol Alumno; la regularidad se comprueba al crear/mantener la cuenta y en reservas asistidas.
 - **Observacional sin regla normativa:** E2-07 (reservas futuras confirmadas al desactivar sala).
+
+## HU08 / RF20 — Trazabilidad de eliminación de usuarios
+
+La suite completa en PostgreSQL 16 aislado ejecutó 91 pruebas: las 82 pruebas de regresión, las 7 pruebas iniciales de HU08 y 2 pruebas de concurrencia aprobaron (`reports/test-run-hu08-racefix.log`). `collectstatic --noinput` terminó, `manage.py check` no reportó problemas y `makemigrations --check --dry-run` no detectó cambios.
+
+| ID | Requisito | Implementación | Verificación automatizada | Resultado |
+| --- | --- | --- | --- | --- |
+| HU08-01 | Administrador elimina definitivamente una cuenta sin reservas de negocio; las auditorías no bloquean la acción y se conservan. | `users.views.user_delete_view`; `AuditLog.user` conserva el registro mediante `SET_NULL`. | `users.test_user_deletion.UserDeletionViewTests.test_admin_can_delete_without_business_records_and_keeps_audit_logs` | Aprobada |
+| HU08-02 | Una cuenta relacionada con reservas como alumno, creador o registrador no se elimina. | Verificación transaccional de las tres relaciones de `Reservation`; las escrituras bloquean todos los usuarios que referencian. | `users.test_user_deletion.UserDeletionViewTests.test_any_reservation_reference_blocks_permanent_deletion` | Aprobada |
+| HU08-03 | Si hay reservas, se ofrece desactivar y se conserva la cuenta y su historial. | Confirmación Bootstrap con acción POST de desactivación; registro `Usuario Desactivado`. | `users.test_user_deletion.UserDeletionViewTests.test_admin_can_deactivate_account_to_preserve_reservations` | Aprobada |
+| HU08-04 | El administrador no elimina su propia cuenta; otros roles no tienen permiso. | Comprobación de identidad y rol en backend. | `users.test_user_deletion.UserDeletionViewTests.test_admin_cannot_delete_own_account`; `users.test_user_deletion.UserDeletionViewTests.test_only_administrators_can_delete_users` | Aprobada |
+| HU08-05 | La eliminación es solo POST y requiere CSRF. | Ruta dedicada protegida por `require_POST`, sesión autenticada y middleware CSRF. | `users.test_user_deletion.UserDeletionViewTests.test_delete_is_post_only_and_csrf_protected` | Aprobada |
+| HU08-06 | La interfaz solicita confirmación y mantiene acciones utilizables en móvil. | Modal de confirmación, botones apilables y tabla responsive en `templates/users/user_list.html`. | `users.test_user_deletion.UserDeletionViewTests.test_user_list_displays_confirmation_and_responsive_actions` | Aprobada |
+| HU08-07 | Se registra la eliminación sin eliminar las entradas de auditoría previas. | Evento `Usuario Eliminado` creado en la misma transacción; auditorías previas permanecen. | `users.test_user_deletion.UserDeletionViewTests.test_admin_can_delete_without_business_records_and_keeps_audit_logs` | Aprobada |
+| HU08-08 | La gestión de usuarios conserva la validación del RUT. | No se cambia `UserAdminForm` ni sus validadores. | `users.test_eval2_validation.UserValidationEvaluationTests.test_eval2_02_accepts_canonical_rut_and_rejects_dots`; suite de regresión completa. | Aprobada |
+| HU08-09 | Una reserva asistida concurrente no se pierde si Administración intenta eliminar la cuenta creadora. | Bloqueos de usuario compartidos por `user_delete_view` y `validate_and_create_reservation`. | `users.test_user_deletion.UserDeletionConcurrencyTests.test_deletion_and_assisted_reservation_creation_serialize` | Aprobada |
+| HU08-10 | Un registro concurrente de No-Show no pierde la referencia al usuario ni causa borrado inconsistente. | `register_noshow` bloquea primero al actor, con el mismo orden que la eliminación. | `users.test_user_deletion.UserDeletionConcurrencyTests.test_deletion_and_noshow_registration_serialize` | Aprobada |

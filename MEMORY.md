@@ -39,6 +39,8 @@ Usuario: el bloqueo temporal es una restricción/atributo temporal y no un estad
 - Contraseñas nuevas o cambiadas requieren mínimo 8 caracteres, mayúscula, minúscula, número y símbolo.
 - django-axes registra fallos y bloquea la combinación de usuario/IP por 60 minutos tras 3 intentos fallidos consecutivos.
 - Solo Administración crea cuentas de alumnos y valida su regularidad; una cuenta de alumno deshabilitada no puede crear reservas directas.
+- Solo Administración puede eliminar usuarios; no puede eliminar su propia cuenta. Las cuentas con reservas o historial de negocio se conservan desactivándolas; las auditorías se mantienen y no bloquean la eliminación.
+- La eliminación definitiva y las escrituras de reservas/No-Show comparten bloqueos de filas de usuario; No-Show bloquea primero al actor para serializar asociaciones y proteger el historial.
 - La confirmación por correo se envía después del commit si el alumno tiene una dirección válida.
 - RF14 incorpora filtros por fecha/sala, estado, reservas por fecha/sala, bloqueos vigentes y duración reservada confirmada.
 - El indicador de duración no es un porcentaje de ocupación: el proyecto no define horarios de disponibilidad de salas.

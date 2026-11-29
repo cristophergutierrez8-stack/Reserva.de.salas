@@ -58,9 +58,23 @@
                         {% endif %}
                     </td>
                     <td>
-                        <a href="{% url 'user_edit' u.pk %}" class="btn btn-outline-primary btn-sm">
-                            <i class="bi bi-pencil"></i> Editar
-                        </a>
+                        <div class="d-flex flex-column flex-sm-row flex-wrap gap-2">
+                            <a href="{% url 'user_edit' u.pk %}" class="btn btn-outline-primary btn-sm">
+                                <i class="bi bi-pencil"></i> Editar
+                            </a>
+                            {% if u.pk == user.pk %}
+                                <button type="button" class="btn btn-danger btn-sm" disabled
+                                        aria-label="No puede eliminar su propia cuenta">
+                                    <i class="bi bi-trash"></i> Eliminar
+                                </button>
+                            {% else %}
+                                <button type="button" class="btn btn-danger btn-sm"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#deleteUserModal-{{ u.pk }}">
+                                    <i class="bi bi-trash"></i> Eliminar
+                                </button>
+                            {% endif %}
+                        </div>
                     </td>
                 </tr>
                 {% endfor %}
@@ -68,4 +82,54 @@
         </table>
     </div>
 </div>
+
+{% for u in users_list %}
+    {% if u.pk != user.pk %}
+    <div class="modal fade" id="deleteUserModal-{{ u.pk }}" tabindex="-1"
+         aria-labelledby="deleteUserModalLabel-{{ u.pk }}" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title fs-5" id="deleteUserModalLabel-{{ u.pk }}">
+                        {% if u.has_business_records %}Conservar historial de la cuenta{% else %}Confirmar eliminación{% endif %}
+                    </h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    {% if u.has_business_records %}
+                        <p class="mb-0">
+                            La cuenta de <strong>{{ u.username }}</strong> tiene reservas o registros de negocio.
+                            No se puede eliminar definitivamente porque se perdería el historial.
+                            {% if u.is_active %}Puede desactivarla para impedir nuevos accesos.{% else %}La cuenta ya está desactivada.{% endif %}
+                        </p>
+                    {% else %}
+                        <p class="mb-0">
+                            ¿Confirma la eliminación definitiva de <strong>{{ u.username }}</strong>?
+                            Esta acción no se puede deshacer. Los registros de auditoría se conservarán.
+                        </p>
+                    {% endif %}
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    {% if u.has_business_records and u.is_active %}
+                        <form method="post" action="{% url 'user_delete' u.pk %}">
+                            {% csrf_token %}
+                            <button type="submit" name="action" value="deactivate" class="btn btn-warning">
+                                Desactivar cuenta
+                            </button>
+                        </form>
+                    {% elif not u.has_business_records %}
+                        <form method="post" action="{% url 'user_delete' u.pk %}">
+                            {% csrf_token %}
+                            <button type="submit" name="action" value="delete" class="btn btn-danger">
+                                Eliminar definitivamente
+                            </button>
+                        </form>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+{% endfor %}
 {% endblock %}

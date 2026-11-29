@@ -3,6 +3,8 @@ from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.views import PasswordChangeView
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
+from django.db import transaction
+from django.db.models import Exists, OuterRef, Q
 from django.urls import reverse_lazy
 from django.views.decorators.http import require_POST
 from users.forms import LoginForm, UserAdminForm
@@ -109,7 +111,14 @@ def user_list_view(request):
         messages.error(request, "Acceso no autorizado.")
         return redirect('dashboard')
 
-    users_list = User.objects.all().order_by('username')
+    user_reservations = Reservation.objects.filter(
+        Q(student_id=OuterRef('pk'))
+        | Q(created_by_id=OuterRef('pk'))
+        | Q(noshow_registered_by_id=OuterRef('pk'))
+    )
+    users_list = User.objects.annotate(
+        has_business_records=Exists(user_reservations)
+    ).order_by('username')
     return render(request, 'users/user_list.html', {'users_list': users_list})
 
 
@@ -169,3 +178,69 @@ def user_edit_view(request, user_id):
         form = UserAdminForm(instance=target_user)
 
     return render(request, 'users/user_form.html', {'form': form, 'title': f'Editar Usuario: {target_user.username}', 'target_user': target_user})
+
+
+@login_required
+@require_POST
+def user_delete_view(request, user_id):
+    if not request.user.is_administrador():
+        messages.error(request, "Acceso no autorizado.")
+        return redirect('dashboard')
+
+    with transaction.atomic():
+        target_user = get_object_or_404(
+            User.objects.select_for_update(),
+            pk=user_id,
+        )
+        if target_user.pk == request.user.pk:
+            messages.error(request, "No puede eliminar su propia cuenta.")
+            return redirect('user_list')
+
+        has_business_records = Reservation.objects.filter(
+            Q(student_id=target_user.pk)
+            | Q(created_by_id=target_user.pk)
+            | Q(noshow_registered_by_id=target_user.pk)
+        ).exists()
+        action = request.POST.get('action')
+
+        if action == 'deactivate':
+            if not has_business_records:
+                messages.error(
+                    request,
+                    "La cuenta no tiene registros de negocio que requieran desactivación.",
+                )
+            elif not target_user.is_active:
+                messages.info(request, "La cuenta ya se encuentra desactivada.")
+            else:
+                target_user.is_active = False
+                target_user.save(update_fields=['is_active'])
+                AuditLog.objects.create(
+                    user=request.user,
+                    action="Usuario Desactivado",
+                    entity_affected=f"Usuario #{target_user.pk}",
+                    details="Cuenta desactivada para conservar sus reservas e historial.",
+                )
+                messages.success(
+                    request,
+                    f"Se desactivó la cuenta '{target_user.username}' para conservar su historial.",
+                )
+        elif action == 'delete':
+            if has_business_records:
+                messages.error(
+                    request,
+                    "No se puede eliminar definitivamente esta cuenta porque tiene reservas o registros de negocio asociados. Puede desactivarla.",
+                )
+            else:
+                target_user_id = target_user.pk
+                target_user.delete()
+                AuditLog.objects.create(
+                    user=request.user,
+                    action="Usuario Eliminado",
+                    entity_affected=f"Usuario #{target_user_id}",
+                    details="Cuenta eliminada definitivamente; los registros de auditoría se conservaron.",
+                )
+                messages.success(request, "La cuenta se eliminó definitivamente.")
+        else:
+            messages.error(request, "La operación solicitada no es válida.")
+
+    return redirect('user_list')
