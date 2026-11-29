@@ -37,6 +37,7 @@ urlpatterns = [
     path('usuarios/', user_views.user_list_view, name='user_list'),
     path('usuarios/nuevo/', user_views.user_create_view, name='user_create'),
     path('usuarios/<int:user_id>/editar/', user_views.user_edit_view, name='user_edit'),
+    path('usuarios/<int:user_id>/eliminar/', user_views.user_delete_view, name='user_delete'),
 
     # Auditoría y Reportes
     path('auditoria/', audit_views.audit_log_view, name='audit_log'),

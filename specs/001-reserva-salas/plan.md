@@ -19,7 +19,7 @@ Mis reservas, historial, cancelación y regla de 24 horas.
 Búsqueda por RUT, validación de alumno regular y reserva asistida.
 
 ## Fase 7 — Administración
-Salas, reportes, usuarios/permisos y auditoría.
+Salas, reportes, usuarios/permisos y auditoría. La baja de cuentas se limita a eliminación definitiva sin historial de negocio o desactivación cuando dicho historial existe; las auditorías se conservan.
 
 ## Fase 8 — No-Show
 Estado, registro autorizado, fecha, bloqueo de 3 días, rechazo durante bloqueo y visualización de término.

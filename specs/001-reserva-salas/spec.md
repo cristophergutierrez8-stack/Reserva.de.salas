@@ -29,10 +29,11 @@ Aplicación móvil nativa; integración obligatoria con sistema académico exist
 - RF13: enviar confirmación por correo después de crear satisfactoriamente una reserva, cuando el alumno tenga una dirección válida. SMTP se configura mediante variables de entorno.
 - RF14: reportes para Secretaría y Administración con filtros por fecha y sala; mostrar reservas por estado, sala y período, bloqueos vigentes y horas de reservas confirmadas. Las horas reservadas no representan porcentaje de ocupación porque no se definen horarios de disponibilidad por sala.
 - RF15: gestión de salas.
-- RF16: usuarios/permisos.
+- RF16: gestión de usuarios y permisos, exclusiva de Administración.
 - RF17: registro de No-Show.
 - RF18: bloqueo temporal de 3 días.
 - RF19: cada reserva individual tiene una duración máxima de 1 hora. Esta regla se valida en backend para reservas directas y asistidas.
+- RF20: Administración puede eliminar definitivamente cuentas sin reservas ni registros de negocio asociados. Si existen reservas o historial de negocio, la eliminación definitiva se bloquea y se ofrece desactivar la cuenta. Las auditorías se conservan y no bloquean la eliminación. No se permite eliminar la propia cuenta. La operación requiere POST, CSRF, autorización backend y registro de auditoría.
 
 ## 5. Casos de uso
 - CU01 Autenticación — Usuario.
@@ -40,6 +41,21 @@ Aplicación móvil nativa; integración obligatoria con sistema académico exist
 - CU03 Gestionar reserva — Alumno; Secretaría en reserva asistida.
 - CU04 Cancelar reserva — Alumno/usuario autorizado según permisos.
 - CU05 Historial, reportes y No-Show — según operación y permisos.
+- CU06 Eliminar o desactivar usuarios — Administrador.
+
+### HU08 — Gestionar eliminación y desactivación de usuarios
+
+Como Administrador, quiero eliminar definitivamente cuentas que no tengan reservas ni registros de negocio asociados y desactivar las que sí los tengan, para mantener la administración de usuarios sin perder historial.
+
+Criterios de aceptación:
+- Solo Administración puede ejecutar la operación y el backend rechaza cualquier otro rol.
+- No se permite eliminar la cuenta autenticada del Administrador.
+- La eliminación definitiva requiere confirmación y solo procede si no hay reservas relacionadas.
+- Si existen reservas o registros de negocio, no se elimina la cuenta y se ofrece desactivarla.
+- Los registros de auditoría se conservan; por sí solos no impiden la eliminación.
+- La mutación solo se acepta por POST con protección CSRF y se registra en auditoría.
+- El control y la confirmación son utilizables en pantallas móviles.
+- La gestión de usuarios conserva la validación existente del RUT.
 
 ## 6. Entidades mínimas
 Usuario/Perfil, Alumno, Sala, Reserva y Auditoría. Se pueden separar o extender si existe justificación y se actualiza la documentación.
@@ -58,6 +74,8 @@ La creación directa está restringida a cuentas activas con rol Alumno. La cond
 La nueva duración máxima aplica a reservas creadas después del cambio; no cancela automáticamente reservas ya confirmadas.
 
 Una reserva inválida debe rechazarse indicando la causa.
+
+La eliminación de una cuenta no borra reservas ni otros registros de negocio. Cualquier cuenta vinculada a ellos debe conservarse desactivándola.
 
 ## 10. Pruebas
 Casos de prueba:
