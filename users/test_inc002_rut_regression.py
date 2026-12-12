@@ -83,6 +83,9 @@ class RutRegistrationRegressionTests(TestCase):
                 )
                 self.assertEqual(response.status_code, 200)
                 self.assertContains(response, expected_error)
+                self.assertEqual(response.content.decode().count(expected_error), 1)
+                if rut:
+                    self.assertNotContains(response, RUT_REQUIRED_ERROR)
                 self.assertFalse(
                     User.objects.filter(username=f"invalid_rut_{index}").exists()
                 )
