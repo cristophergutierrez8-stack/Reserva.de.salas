@@ -22,6 +22,11 @@ def login_view(request):
                 user=request.user,
                 action="Cierre de sesión",
                 entity_affected=f"Usuario #{request.user.pk}",
+                metadata={
+                    "event_type": "auth.logout",
+                    "entity_type": "user",
+                    "entity_id": request.user.pk,
+                },
             )
         logout(request)
         messages.info(request, "Seleccione un nuevo usuario para iniciar sesión.")
@@ -45,6 +50,11 @@ def login_view(request):
                         user=user,
                         action="Inicio de sesión",
                         entity_affected=f"Usuario #{user.pk}",
+                        metadata={
+                            "event_type": "auth.login",
+                            "entity_type": "user",
+                            "entity_id": user.pk,
+                        },
                     )
                     messages.success(request, f"¡Bienvenido(a) {user.get_full_name() or user.username} ({user.get_role_display()})!")
                     return redirect('dashboard')
@@ -63,6 +73,11 @@ def logout_view(request):
             user=request.user,
             action="Cierre de sesión",
             entity_affected=f"Usuario #{request.user.pk}",
+            metadata={
+                "event_type": "auth.logout",
+                "entity_type": "user",
+                "entity_id": request.user.pk,
+            },
         )
     logout(request)
     messages.info(request, "Ha cerrado sesión correctamente.")
@@ -141,6 +156,11 @@ def user_create_view(request):
                 action="Usuario Creado",
                 entity_affected=f"Usuario #{new_user.pk}",
                 details=f"Rol asignado: {new_user.get_role_display()}.",
+                metadata={
+                    "event_type": "user.created",
+                    "entity_type": "user",
+                    "entity_id": new_user.pk,
+                },
             )
             messages.success(request, f"Usuario '{new_user.username}' creado exitosamente.")
             return redirect('user_list')
@@ -171,6 +191,11 @@ def user_edit_view(request, user_id):
                 action="Usuario Modificado",
                 entity_affected=f"Usuario #{updated_user.pk}",
                 details=f"Rol actualizado: {updated_user.get_role_display()}.",
+                metadata={
+                    "event_type": "user.updated",
+                    "entity_type": "user",
+                    "entity_id": updated_user.pk,
+                },
             )
             messages.success(request, f"Usuario '{updated_user.username}' actualizado exitosamente.")
             return redirect('user_list')
@@ -219,6 +244,11 @@ def user_delete_view(request, user_id):
                     action="Usuario Desactivado",
                     entity_affected=f"Usuario #{target_user.pk}",
                     details="Cuenta desactivada para conservar sus reservas e historial.",
+                    metadata={
+                        "event_type": "user.deactivated",
+                        "entity_type": "user",
+                        "entity_id": target_user.pk,
+                    },
                 )
                 messages.success(
                     request,
@@ -238,6 +268,11 @@ def user_delete_view(request, user_id):
                     action="Usuario Eliminado",
                     entity_affected=f"Usuario #{target_user_id}",
                     details="Cuenta eliminada definitivamente; los registros de auditoría se conservaron.",
+                    metadata={
+                        "event_type": "user.deleted",
+                        "entity_type": "user",
+                        "entity_id": target_user_id,
+                    },
                 )
                 messages.success(request, "La cuenta se eliminó definitivamente.")
         else:

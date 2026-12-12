@@ -4,9 +4,20 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
+from audit.models import AuditLog
 from reservations.models import Reservation
 from rooms.models import Room
 from users.models import User
+
+
+class AuditLogMetadataDefaultsTests(TestCase):
+    def test_metadata_defaults_to_empty_object_for_existing_create_calls(self):
+        audit_log = AuditLog.objects.create(
+            action="Legacy event",
+            entity_affected="Legacy entity",
+        )
+
+        self.assertEqual(audit_log.metadata, {})
 
 
 class ReportsTests(TestCase):

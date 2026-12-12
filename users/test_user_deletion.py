@@ -84,12 +84,18 @@ class UserDeletionViewTests(TestCase):
         account_audit.refresh_from_db()
         self.assertIsNone(target_audit.user_id)
         self.assertEqual(account_audit.entity_affected, f"Usuario #{self.target.pk}")
-        self.assertTrue(
-            AuditLog.objects.filter(
-                user=self.admin,
-                action="Usuario Eliminado",
-                entity_affected=f"Usuario #{self.target.pk}",
-            ).exists()
+        deletion_audit = AuditLog.objects.get(
+            user=self.admin,
+            action="Usuario Eliminado",
+            entity_affected=f"Usuario #{self.target.pk}",
+        )
+        self.assertEqual(
+            deletion_audit.metadata,
+            {
+                "event_type": "user.deleted",
+                "entity_type": "user",
+                "entity_id": self.target.pk,
+            },
         )
 
     def test_any_reservation_reference_blocks_permanent_deletion(self):

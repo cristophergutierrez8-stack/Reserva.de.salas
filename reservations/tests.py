@@ -74,10 +74,24 @@ class ReservationBusinessRulesTests(TestCase):
         self.assertIsNotNone(reserva.pk)
         self.assertEqual(reserva.status, Reservation.Status.CONFIRMADA)
         self.assertEqual(reserva.student, self.alumno1)
+        audit_event = AuditLog.objects.get(
+            entity_affected=f"Reserva #{reserva.pk}",
+            action="Reserva Creada",
+        )
+        self.assertEqual(
+            audit_event.metadata,
+            {
+                "event_type": "reservation.created",
+                "entity_type": "reservation",
+                "entity_id": reserva.pk,
+                "room_id": self.sala_pequena.pk,
+            },
+        )
         self.assertTrue(
             AuditLog.objects.filter(
-                entity_affected=f"Reserva #{reserva.pk}",
-                action="Reserva Creada",
+                metadata__event_type="reservation.created",
+                metadata__entity_id=reserva.pk,
+                metadata__room_id=self.sala_pequena.pk,
             ).exists()
         )
 

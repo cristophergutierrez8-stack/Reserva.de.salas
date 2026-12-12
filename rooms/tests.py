@@ -43,12 +43,18 @@ class RoomStateChangeTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.room.refresh_from_db()
         self.assertFalse(self.room.is_active)
-        self.assertTrue(
-            AuditLog.objects.filter(
-                user=self.admin,
-                action='Sala Desactivada',
-                entity_affected=f'Sala {self.room.code}',
-            ).exists()
+        room_event = AuditLog.objects.get(
+            user=self.admin,
+            action='Sala Desactivada',
+            entity_affected=f'Sala {self.room.code}',
+        )
+        self.assertEqual(
+            room_event.metadata,
+            {
+                'event_type': 'room.deactivated',
+                'entity_type': 'room',
+                'entity_id': self.room.pk,
+            },
         )
 
     def test_secretaria_no_puede_modificar_estado_de_sala(self):

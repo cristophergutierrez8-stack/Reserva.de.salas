@@ -138,6 +138,12 @@ def validate_and_create_reservation(student, created_by, room, date, start_time,
             action="Reserva Creada",
             entity_affected=f"Reserva #{reservation.pk}",
             details=f"Reserva creada para alumno {student.username} en sala {room.code}.",
+            metadata={
+                "event_type": "reservation.created",
+                "entity_type": "reservation",
+                "entity_id": reservation.pk,
+                "room_id": reservation.room_id,
+            },
         )
         transaction.on_commit(
             lambda reservation=reservation: send_reservation_confirmation(reservation)
@@ -175,7 +181,13 @@ def cancel_reservation(reservation, user):
             user=user,
             action="Reserva Cancelada",
             entity_affected=f"Reserva #{reservation.pk}",
-            details=f"Usuario {user.username} canceló la reserva para la sala {reservation.room.code}"
+            details=f"Usuario {user.username} canceló la reserva para la sala {reservation.room.code}",
+            metadata={
+                "event_type": "reservation.cancelled",
+                "entity_type": "reservation",
+                "entity_id": reservation.pk,
+                "room_id": reservation.room_id,
+            },
         )
 
     return reservation
@@ -216,7 +228,13 @@ def register_noshow(reservation, registered_by_user):
             user=registered_by_user,
             action="Registro No-Show",
             entity_affected=f"Reserva #{reservation.pk} (Alumno {reservation.student.username})",
-            details=f"No-Show registrado. Bloqueo de 3 días aplicado al alumno {student.username} hasta {student.blocked_until}"
+            details=f"No-Show registrado. Bloqueo de 3 días aplicado al alumno {student.username} hasta {student.blocked_until}",
+            metadata={
+                "event_type": "reservation.no_show",
+                "entity_type": "reservation",
+                "entity_id": reservation.pk,
+                "room_id": reservation.room_id,
+            },
         )
 
     return reservation

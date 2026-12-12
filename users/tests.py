@@ -70,8 +70,17 @@ class ViewsAndPermissionsIntegrationTests(TestCase):
             'password': 'Password123!'
         })
         self.assertRedirects(response, reverse('dashboard'))
-        self.assertTrue(
-            AuditLog.objects.filter(user=self.alumno, action='Inicio de sesión').exists()
+        login_event = AuditLog.objects.get(
+            user=self.alumno,
+            action='Inicio de sesión',
+        )
+        self.assertEqual(
+            login_event.metadata,
+            {
+                'event_type': 'auth.login',
+                'entity_type': 'user',
+                'entity_id': self.alumno.pk,
+            },
         )
 
         # GET Dashboard autenticado
@@ -82,8 +91,17 @@ class ViewsAndPermissionsIntegrationTests(TestCase):
         self.assertEqual(response.status_code, 405)
         response = self.client.post(reverse('logout'))
         self.assertRedirects(response, reverse('login'))
-        self.assertTrue(
-            AuditLog.objects.filter(user=self.alumno, action='Cierre de sesión').exists()
+        logout_event = AuditLog.objects.get(
+            user=self.alumno,
+            action='Cierre de sesión',
+        )
+        self.assertEqual(
+            logout_event.metadata,
+            {
+                'event_type': 'auth.logout',
+                'entity_type': 'user',
+                'entity_id': self.alumno.pk,
+            },
         )
 
     def test_duracion_maxima_informada_en_formularios_de_reserva(self):
@@ -183,11 +201,19 @@ class ViewsAndPermissionsIntegrationTests(TestCase):
             self.assertNotEqual(created_user.password, password)
             self.assertFalse(created_user.is_staff)
             self.assertFalse(created_user.is_superuser)
-            self.assertTrue(AuditLog.objects.filter(
+            created_event = AuditLog.objects.get(
                 user=self.admin,
                 action='Usuario Creado',
                 entity_affected=f'Usuario #{created_user.pk}',
-            ).exists())
+            )
+            self.assertEqual(
+                created_event.metadata,
+                {
+                    'event_type': 'user.created',
+                    'entity_type': 'user',
+                    'entity_id': created_user.pk,
+                },
+            )
 
         for created_user, password in created_users:
             role_client = Client()
