@@ -31,13 +31,27 @@ class UserAdminForm(forms.ModelForm):
     password = forms.CharField(
         label="Contraseña",
         required=False,
-        widget=forms.PasswordInput(attrs={'class': 'form-control'})
+        widget=forms.PasswordInput(attrs={
+            'class': 'form-control',
+            'autocomplete': 'new-password',
+            'aria-describedby': 'password-help password-error',
+        })
+    )
+    password_confirmation = forms.CharField(
+        label="Confirmar contraseña",
+        required=False,
+        widget=forms.PasswordInput(attrs={
+            'class': 'form-control',
+            'autocomplete': 'new-password',
+            'aria-describedby': 'password-confirmation-error',
+        })
     )
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         if not self.instance.pk:
             self.fields['password'].required = True
+            self.fields['password_confirmation'].required = True
 
     def clean_password(self):
         password = self.cleaned_data.get('password')
@@ -58,11 +72,23 @@ class UserAdminForm(forms.ModelForm):
 
     def clean(self):
         cleaned_data = super().clean()
+        if not self.instance.pk:
+            password = cleaned_data.get('password')
+            confirmation = cleaned_data.get('password_confirmation')
+            if password and confirmation and password != confirmation:
+                self.add_error(
+                    'password_confirmation',
+                    "Las contraseñas no coinciden.",
+                )
         if (
             cleaned_data.get('role') == User.Role.ALUMNO
             and not cleaned_data.get('rut')
         ):
             self.add_error('rut', RUT_REQUIRED_ERROR)
+        if self.errors.get('password'):
+            self.fields['password'].widget.attrs['aria-invalid'] = 'true'
+        if self.errors.get('password_confirmation'):
+            self.fields['password_confirmation'].widget.attrs['aria-invalid'] = 'true'
         return cleaned_data
 
     class Meta:

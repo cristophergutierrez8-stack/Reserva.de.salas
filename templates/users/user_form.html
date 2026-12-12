@@ -8,7 +8,7 @@
         <div class="card card-custom p-4">
             <h3 class="fw-bold mb-4"><i class="bi bi-person-gear text-primary me-2"></i>{{ title }}</h3>
 
-            <form method="post">
+            <form method="post" id="userForm">
                 {% csrf_token %}
                 {% if form.non_field_errors %}
                 <div class="alert alert-danger">{{ form.non_field_errors }}</div>
@@ -48,10 +48,47 @@
                 </div>
                 <div class="mb-3">
                     <label for="id_password" class="form-label font-weight-bold">Contraseña{% if target_user %} (Dejar en blanco para mantener la actual){% else %} *{% endif %}</label>
+                    {% if target_user %}
                     {{ form.password }}
-                    <div class="form-text">Mínimo 8 caracteres, con mayúscula, minúscula, número y carácter especial.</div>
-                    {% for error in form.password.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                    {% else %}
+                    <div class="input-group">
+                        {{ form.password }}
+                        <button class="btn btn-outline-secondary" type="button" data-password-toggle="id_password" data-show-label="Mostrar contraseña" data-hide-label="Ocultar contraseña" aria-controls="id_password" aria-label="Mostrar contraseña" aria-pressed="false">
+                            <svg data-eye-icon width="18" height="18" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+                                <path d="M1.5 8s2.5-4.5 6.5-4.5 6.5 4.5 6.5 4.5-2.5 4.5-6.5 4.5S1.5 8 1.5 8Z" fill="none" stroke="currentColor" stroke-width="1.5"/>
+                                <circle cx="8" cy="8" r="2" fill="none" stroke="currentColor" stroke-width="1.5"/>
+                            </svg>
+                            <svg data-eye-slash-icon width="18" height="18" viewBox="0 0 16 16" aria-hidden="true" focusable="false" style="display: none;">
+                                <path d="M1.5 8s2.5-4.5 6.5-4.5 6.5 4.5 6.5 4.5-2.5 4.5-6.5 4.5S1.5 8 1.5 8ZM2 2l12 12" fill="none" stroke="currentColor" stroke-width="1.5"/>
+                            </svg>
+                        </button>
+                    </div>
+                    {% endif %}
+                    <div id="password-help" class="form-text">Mínimo 8 caracteres, con mayúscula, minúscula, número y carácter especial.</div>
+                    <div id="password-error" class="text-danger small" role="alert">
+                        {% for error in form.password.errors %}{{ error }}{% endfor %}
+                    </div>
                 </div>
+                {% if not target_user %}
+                <div class="mb-3">
+                    <label for="id_password_confirmation" class="form-label font-weight-bold">Confirmar contraseña *</label>
+                    <div class="input-group">
+                        {{ form.password_confirmation }}
+                        <button class="btn btn-outline-secondary" type="button" data-password-toggle="id_password_confirmation" data-show-label="Mostrar confirmación de contraseña" data-hide-label="Ocultar confirmación de contraseña" aria-controls="id_password_confirmation" aria-label="Mostrar confirmación de contraseña" aria-pressed="false">
+                            <svg data-eye-icon width="18" height="18" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+                                <path d="M1.5 8s2.5-4.5 6.5-4.5 6.5 4.5 6.5 4.5-2.5 4.5-6.5 4.5S1.5 8 1.5 8Z" fill="none" stroke="currentColor" stroke-width="1.5"/>
+                                <circle cx="8" cy="8" r="2" fill="none" stroke="currentColor" stroke-width="1.5"/>
+                            </svg>
+                            <svg data-eye-slash-icon width="18" height="18" viewBox="0 0 16 16" aria-hidden="true" focusable="false" style="display: none;">
+                                <path d="M1.5 8s2.5-4.5 6.5-4.5 6.5 4.5 6.5 4.5-2.5 4.5-6.5 4.5S1.5 8 1.5 8ZM2 2l12 12" fill="none" stroke="currentColor" stroke-width="1.5"/>
+                            </svg>
+                        </button>
+                    </div>
+                    <div id="password-confirmation-error" class="text-danger small" role="alert" aria-live="polite">
+                        {% for error in form.password_confirmation.errors %}{{ error }}{% endfor %}
+                    </div>
+                </div>
+                {% endif %}
                 <div class="row g-3 mb-4">
                     <div class="col-6">
                         <div class="form-check">
@@ -77,4 +114,52 @@
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+{% if not target_user %}
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const form = document.getElementById('userForm');
+        const password = document.getElementById('id_password');
+        const confirmation = document.getElementById('id_password_confirmation');
+        const confirmationError = document.getElementById('password-confirmation-error');
+
+        if (!form || !password || !confirmation || !confirmationError) {
+            return;
+        }
+
+        function passwordsMatch() {
+            const mismatch = confirmation.value !== '' && password.value !== confirmation.value;
+            confirmationError.textContent = mismatch ? 'Las contraseñas no coinciden.' : '';
+            confirmation.setAttribute('aria-invalid', mismatch ? 'true' : 'false');
+            return !mismatch;
+        }
+
+        password.addEventListener('input', passwordsMatch);
+        confirmation.addEventListener('input', passwordsMatch);
+        form.addEventListener('submit', function (event) {
+            if (!passwordsMatch()) {
+                event.preventDefault();
+                confirmation.focus();
+            }
+        });
+
+        document.querySelectorAll('[data-password-toggle]').forEach(function (button) {
+            button.addEventListener('click', function () {
+                const input = document.getElementById(button.dataset.passwordToggle);
+                const isVisible = input.type === 'password';
+                input.type = isVisible ? 'text' : 'password';
+                button.setAttribute('aria-pressed', String(isVisible));
+                button.setAttribute(
+                    'aria-label',
+                    isVisible ? button.dataset.hideLabel : button.dataset.showLabel
+                );
+                button.querySelector('[data-eye-icon]').style.display = isVisible ? 'none' : 'inline';
+                button.querySelector('[data-eye-slash-icon]').style.display = isVisible ? 'inline' : 'none';
+            });
+        });
+    });
+</script>
+{% endif %}
 {% endblock %}

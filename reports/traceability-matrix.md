@@ -1,6 +1,6 @@
 # Matriz de trazabilidad — Evaluación N.º 2 (v6)
 
-Esta matriz corresponde a la ejecución v6 con 82 pruebas. Para pruebas sin ficha específica, objetivo, entradas, procedimiento y aserciones se referencian a su método fuente.
+Esta matriz conserva la trazabilidad de la ejecución histórica v6 con 82 pruebas. CP23 se incorpora para la confirmación de contraseña; sus resultados actuales y evidencia se registran en `reports/password-confirmation-report.md`. Para pruebas sin ficha específica, objetivo, entradas, procedimiento y aserciones se referencian a su método fuente.
 
 | ID | Nombre de prueba | Tipo | Requisito/historia | Objetivo | Datos de entrada | Procedimiento | Resultado esperado | Resultado obtenido | Estado | Evidencia | Incidencia |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -93,6 +93,12 @@ Esta matriz corresponde a la ejecución v6 con 82 pruebas. Para pruebas sin fich
 - **Criterios de validación RUT:** formato sin puntos, dígito verificador, normalización a K mayúscula y duplicidad semántica. Las reservas asistidas aceptan representaciones legadas.
 - **Autorización directa:** cuenta autenticada, activa y con rol Alumno; la regularidad se comprueba al crear/mantener la cuenta y en reservas asistidas.
 - **Observacional sin regla normativa:** E2-07 (reservas futuras confirmadas al desactivar sala).
+
+## RF16 / CP23 — Confirmación de contraseña en alta de usuarios
+
+| ID | Prueba | Validación | Resultado |
+|---|---|---|---|
+| CP23 | `users.test_password_confirmation.UserPasswordConfirmationTests` y casos `UI-PASSWORD-01/02` de `scripts/run_ui_evaluation.py` | Contraseñas válidas iguales para Alumno, Secretaría y Administración; rechazo de valores distintos, confirmación omitida/vacía y contraseña débil; hash Django, ausencia de columna y permisos; feedback, visibilidad independiente y viewport móvil. | Aprobada; resultados y comandos reales en `reports/password-confirmation-report.md`. |
 
 ## HU08 / RF20 — Trazabilidad de eliminación de usuarios
 

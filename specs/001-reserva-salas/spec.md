@@ -29,7 +29,7 @@ Aplicación móvil nativa; integración obligatoria con sistema académico exist
 - RF13: enviar confirmación por correo después de crear satisfactoriamente una reserva, cuando el alumno tenga una dirección válida. SMTP se configura mediante variables de entorno.
 - RF14: reportes para Secretaría y Administración con filtros por fecha y sala; mostrar reservas por estado, sala y período, bloqueos vigentes y horas de reservas confirmadas. Las horas reservadas no representan porcentaje de ocupación porque no se definen horarios de disponibilidad por sala.
 - RF15: gestión de salas.
-- RF16: gestión de usuarios y permisos, exclusiva de Administración.
+- RF16: gestión de usuarios y permisos, exclusiva de Administración. Al crear una cuenta, Administración debe confirmar la contraseña; el servidor valida que ambas entradas coincidan y aplica los validadores existentes de Django. La confirmación es transitoria y no se almacena.
 - RF17: registro de No-Show.
 - RF18: bloqueo temporal de 3 días.
 - RF19: cada reserva individual tiene una duración máxima de 1 hora. Esta regla se valida en backend para reservas directas y asistidas.
@@ -101,6 +101,7 @@ Casos de prueba:
 - CP20 rechazo de reservas durante el bloqueo.
 - CP21 duración máxima de una hora, validada en formulario y backend.
 - CP22 consulta de reportes e indicadores, añadido sin renumerar los casos existentes.
+- CP23 alta administrativa con contraseñas iguales y válidas para cada rol, rechazo de confirmación vacía/distinta o contraseña débil, hash de Django, ausencia de persistencia del campo de confirmación, permisos y controles accesibles/responsive.
 
 Los resultados se completan únicamente después de ejecutar cada caso. CP06 requiere una base PostgreSQL y solicitudes concurrentes; una prueba secuencial con SQLite no acredita concurrencia.
 

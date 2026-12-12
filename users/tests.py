@@ -111,6 +111,7 @@ class ViewsAndPermissionsIntegrationTests(TestCase):
             'is_regular_student': 'on',
             'is_active': 'on',
             'password': '',
+            'password_confirmation': '',
         }
 
         response = self.client.post(reverse('user_create'), user_data)
@@ -120,6 +121,7 @@ class ViewsAndPermissionsIntegrationTests(TestCase):
         self.assertFalse(User.objects.filter(username='nuevo_alumno').exists())
 
         user_data['password'] = 'Password123!'
+        user_data['password_confirmation'] = 'Password123!'
         response = self.client.post(reverse('user_create'), user_data)
 
         self.assertRedirects(response, reverse('user_list'))
@@ -128,6 +130,7 @@ class ViewsAndPermissionsIntegrationTests(TestCase):
 
         user_data['username'] = 'usuario_debil'
         user_data['password'] = 'debil'
+        user_data['password_confirmation'] = 'debil'
         response = self.client.post(reverse('user_create'), user_data)
         self.assertEqual(response.status_code, 200)
         self.assertIn('password', response.context['form'].errors)
@@ -168,6 +171,7 @@ class ViewsAndPermissionsIntegrationTests(TestCase):
                 'is_regular_student': 'on',
                 'is_active': 'on',
                 'password': password,
+                'password_confirmation': password,
             })
             self.assertRedirects(response, reverse('user_list'))
 

@@ -29,6 +29,7 @@ class UserValidationEvaluationTests(TestCase):
                 "is_regular_student": "on",
                 "is_active": "on",
                 "password": "Eval2StrongPassword2026!",
+                "password_confirmation": "Eval2StrongPassword2026!",
             },
         )
 

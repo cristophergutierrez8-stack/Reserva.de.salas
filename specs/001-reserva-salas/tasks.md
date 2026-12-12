@@ -59,6 +59,7 @@
 - [x] T40 Usuarios/permisos.
 - [x] T41 Auditoría.
 - [x] T67 Eliminar definitivamente usuarios sin registros de negocio y ofrecer desactivación para cuentas con reservas, con serialización frente a reservas concurrentes, permisos, CSRF, auditoría y confirmación accesible.
+- [x] T68 Confirmar contraseñas durante el alta administrativa (RF16/CP23), conservar hash y políticas existentes y no persistir la confirmación.
 
 ## No-Show
 - [x] T42 Estado NO-SHOW.

@@ -20,12 +20,14 @@ Búsqueda por RUT, validación de alumno regular y reserva asistida.
 
 ## Fase 7 — Administración
 Salas, reportes, usuarios/permisos y auditoría. La baja de cuentas se limita a eliminación definitiva sin historial de negocio o desactivación cuando dicho historial existe; las auditorías se conservan.
+La creación de cuentas valida en el servidor la confirmación de contraseña, conserva los validadores y el hash de Django y no persiste el dato de confirmación.
 
 ## Fase 8 — No-Show
 Estado, registro autorizado, fecha, bloqueo de 3 días, rechazo durante bloqueo y visualización de término.
 
 ## Fase 9 — Seguridad y calidad
 Autorización, CSRF, validaciones, errores, protección de datos, OWASP y pruebas.
+Probar confirmación de contraseña en backend y navegador, sin alterar los permisos ni las reglas de complejidad existentes.
 
 ## Fase 10 — Evidencia
 Ejecutar CP01–CP20, registrar resultados reales, capturas/logs reales y actualizar UML/trazabilidad.
