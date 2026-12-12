@@ -51,4 +51,4 @@ La compatibilidad se comprobó adicionalmente con `MigrationExecutor`: se migró
 
 ## Estado
 
-Los cambios y validaciones son locales en la rama indicada. No se desplegó ni fusionó nada. La prueba se ejecutó en una base PostgreSQL temporal, no en producción.
+Los cambios están publicados en la rama indicada. No se desplegó ni fusionó nada. Las pruebas se ejecutaron en una base PostgreSQL temporal, no en producción.
