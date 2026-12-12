@@ -14,6 +14,10 @@ Consequently, only the matching username/IP pair is locked. Other usernames shar
 
 The user-facing lockout response uses `templates/users/lockout.html`. Axes records failures and lockouts through its database handler and application logs. Password inputs are masked in stored request data; the failure-log model stores attempt metadata, not password fields. SEG-14 checks the persisted records.
 
+## Administrative account creation
+
+When an administrator creates a user, `UserAdminForm` requires a confirmation value and compares it with the password on the server. Django's configured password validators remain authoritative, and the view stores the password with `set_password()`. The confirmation is an extra form field, not a `User` model field, so it is never persisted. Frontend feedback and independent visibility controls supplement, but do not replace, backend validation.
+
 ## Client IP and reverse proxies
 
 Axes resolves the request address from `REMOTE_ADDR` only, through `AXES_IPWARE_META_PRECEDENCE_ORDER = ('REMOTE_ADDR',)`. Client-provided `X-Forwarded-For` and similar headers are not trusted as lockout identifiers. SEG-15 verifies that changing such a header does not change the stored address or evade the pair lockout.

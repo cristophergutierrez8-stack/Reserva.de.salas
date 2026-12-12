@@ -65,6 +65,7 @@ class RutRegistrationRegressionTests(TestCase):
             "is_regular_student": "on",
             "is_active": "on",
             "password": PASSWORD,
+            "password_confirmation": PASSWORD,
         }
 
     def test_registration_rejects_empty_format_bad_digit_and_invalid_characters(self):
@@ -130,6 +131,7 @@ class RutRegistrationRegressionTests(TestCase):
             rut="10000013-k",
         )
         data["password"] = ""
+        data["password_confirmation"] = ""
 
         response = self.client.post(
             reverse("user_edit", args=[student.pk]),

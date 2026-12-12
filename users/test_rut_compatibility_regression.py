@@ -28,6 +28,7 @@ class RutCompatibleAccountFlowTests(TestCase):
             "is_regular_student": "on",
             "is_active": "on",
             "password": "",
+            "password_confirmation": "",
         }
 
         response = self.client.post(reverse("user_create"), data)
@@ -37,6 +38,7 @@ class RutCompatibleAccountFlowTests(TestCase):
         self.assertFalse(User.objects.filter(username=data["username"]).exists())
 
         data["password"] = self.password
+        data["password_confirmation"] = self.password
         response = self.client.post(reverse("user_create"), data)
 
         self.assertRedirects(response, reverse("user_list"))
@@ -44,7 +46,12 @@ class RutCompatibleAccountFlowTests(TestCase):
         self.assertEqual(student.rut, "10000013-K")
         self.assertTrue(student.check_password(self.password))
 
-        data.update(username="compat_weak_password", rut="12000001-2", password="weak")
+        data.update(
+            username="compat_weak_password",
+            rut="12000001-2",
+            password="weak",
+            password_confirmation="weak",
+        )
         response = self.client.post(reverse("user_create"), data)
 
         self.assertEqual(response.status_code, 200)
@@ -70,6 +77,7 @@ class RutCompatibleAccountFlowTests(TestCase):
                     "is_regular_student": "on",
                     "is_active": "on",
                     "password": self.password,
+                    "password_confirmation": self.password,
                 },
             )
             self.assertRedirects(response, reverse("user_list"))
@@ -109,6 +117,7 @@ class RutCompatibleAccountFlowTests(TestCase):
                 "is_regular_student": "on",
                 "is_active": "on",
                 "password": "",
+                "password_confirmation": "",
             },
         )
 
@@ -148,6 +157,7 @@ class RutCompatibleAccountFlowTests(TestCase):
             "is_regular_student": "on",
             "is_active": "on",
             "password": self.password,
+            "password_confirmation": self.password,
         }
         room_data = {
             "name": "Unauthorized room",

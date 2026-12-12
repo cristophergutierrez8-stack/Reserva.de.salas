@@ -80,6 +80,7 @@ class SecretariatPermissionEvaluationTests(TestCase):
             "is_regular_student": "on",
             "is_active": "on",
             "password": "Eval2StrongPassword2026!",
+            "password_confirmation": "Eval2StrongPassword2026!",
         }
         create_user = self.client.post(reverse("user_create"), user_data)
         edit_user = self.client.post(

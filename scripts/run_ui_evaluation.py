@@ -96,6 +96,8 @@ FUNCTIONAL_CASES = [
     ("UI-12", "Gestión de inasistencias", "Registrar No-Show sobre una reserva ficticia pasada"),
     ("UI-13", "Reportes", "Consultar indicadores de reservas"),
     ("UI-14", "Auditoría", "Consultar acciones administrativas registradas"),
+    ("UI-PASSWORD-01", "Validación de confirmación de contraseña", "Rechazar confirmación vacía o distinta"),
+    ("UI-PASSWORD-02", "Visibilidad y vista móvil de contraseñas", "Alternar cada contraseña y revisar en móvil"),
 ]
 RUT_REGRESSION_CASES = [
     ("UI-RUT-01", "Validación de RUT y mensajes"),
@@ -223,6 +225,18 @@ CASE_DETAILS = {
         "Comprobar que auditoría muestre acciones administrativas generadas en la ejecución.",
         "Cuenta ui_admin; acciones de creación de usuario/sala y registro No-Show.",
         "Abrir Auditoría y buscar las tres acciones sintéticas esperadas.",
+    ),
+    "UI-PASSWORD-01": (
+        "Solicitud de mejora; confirmación de contraseña",
+        "Comprobar en el navegador que una confirmación vacía o distinta impida el envío.",
+        "Administrador ficticio; contraseña y confirmación de prueba.",
+        "Intentar enviar sin confirmación y después con valores distintos; verificar un único aviso.",
+    ),
+    "UI-PASSWORD-02": (
+        "Solicitud de mejora; accesibilidad y diseño responsive",
+        "Verificar controles de visibilidad independientes y formulario usable en móvil.",
+        "Administrador ficticio; viewport de 390×844.",
+        "Alternar cada control y comprobar tipos de entrada, nombres accesibles y ancho del documento.",
     ),
 }
 RESPONSIVE_DETAILS = {
@@ -565,8 +579,13 @@ def run_ui_case(browser, log, results, case_id, name, role, expected, action,
     page.set_default_timeout(10000)
     page.set_default_navigation_timeout(20000)
     evidence = ""
+    resolution = "1920x1080"
     try:
         obtained, evidence = action(page)
+        viewport = page.evaluate(
+            "() => ({width: window.innerWidth, height: window.innerHeight})"
+        )
+        resolution = f"{viewport['width']}x{viewport['height']}"
         verify_bootstrap_page(page, log)
         status = "Aprobada"
     except AssertionError as error:
@@ -584,7 +603,7 @@ def run_ui_case(browser, log, results, case_id, name, role, expected, action,
         name,
         "Regresión RUT" if case_id.startswith("UI-RUT-") else "Funcional",
         role,
-        "1920x1080",
+        resolution,
         expected, obtained, status, time.monotonic() - started, evidence,
     )
     write_log(log, f"{case_id} {status}: {obtained}")
@@ -828,6 +847,7 @@ def functional_actions(run_stamp):
         page.locator("#id_email").fill("ui_extra@example.invalid")
         page.locator("#id_role").select_option(value="ALUMNO")
         page.locator("#id_password").fill("Vx9!Qz2mNp7K")
+        page.locator("#id_password_confirmation").fill("Vx9!Qz2mNp7K")
         page.locator("#id_is_regular_student").check()
         page.locator("#id_is_active").check()
         page.locator('main form button[type="submit"]').click()
@@ -838,6 +858,115 @@ def functional_actions(run_stamp):
             raise AssertionError("User creation confirmation message was missing.")
         evidence = screenshot(page, "desktop", "UI-10-user-management", run_stamp)
         return "Admin created and listed the fictitious ui_extra account with a success message.", evidence
+
+    def password_confirmation_validation(page):
+        login(page, "ui_admin")
+        goto(page, "/usuarios/nuevo/")
+        page.locator("#id_username").fill("ui_password_confirmation_invalid")
+        page.locator("#id_password").fill("Vx9!Qz2mNp7K")
+        confirmation = page.locator("#id_password_confirmation")
+        if not confirmation.evaluate("(input) => input.required"):
+            raise AssertionError("Password confirmation was not required by the browser.")
+        page.locator('main form button[type="submit"]').click()
+        if page.url != f"{BASE_URL}/usuarios/nuevo/":
+            raise AssertionError("The form submitted without password confirmation.")
+
+        confirmation.fill("DifferentPassword2026!")
+        error = page.locator("#password-confirmation-error")
+        if error.inner_text() != "Las contraseñas no coinciden.":
+            raise AssertionError("A clear mismatch warning was not displayed.")
+        if (
+            error.get_attribute("role") != "alert"
+            or confirmation.get_attribute("aria-invalid") != "true"
+        ):
+            raise AssertionError("The mismatch warning was not exposed accessibly.")
+        evidence = screenshot(
+            page,
+            "desktop",
+            "UI-PASSWORD-01-confirmation-mismatch",
+            run_stamp,
+        )
+        page.locator('main form button[type="submit"]').click()
+        if page.url != f"{BASE_URL}/usuarios/nuevo/":
+            raise AssertionError("The form submitted mismatched passwords.")
+        if error.inner_text().count("Las contraseñas no coinciden.") != 1:
+            raise AssertionError("The mismatch warning was duplicated or missing.")
+        return "Empty confirmation was blocked and mismatched values stayed on the form with one warning.", evidence
+
+    def password_visibility_mobile(page):
+        page.set_viewport_size({"width": 390, "height": 844})
+        login(page, "ui_admin")
+        goto(page, "/usuarios/nuevo/")
+        password_toggle = page.get_by_role(
+            "button",
+            name="Mostrar contraseña",
+            exact=True,
+        )
+        confirmation_toggle = page.get_by_role(
+            "button",
+            name="Mostrar confirmación de contraseña",
+            exact=True,
+        )
+        if password_toggle.count() != 1 or confirmation_toggle.count() != 1:
+            raise AssertionError("Password visibility controls did not have unique accessible names.")
+        if not password_toggle.locator("[data-eye-icon]").is_visible():
+            raise AssertionError("The password visibility icon was not visible.")
+
+        password_toggle.click()
+        if page.locator("#id_password").get_attribute("type") != "text":
+            raise AssertionError("The password visibility control did not reveal its field.")
+        if not page.locator(
+            '[data-password-toggle="id_password"] [data-eye-slash-icon]'
+        ).is_visible():
+            raise AssertionError("The revealed password icon state was not displayed.")
+        if page.locator('[data-password-toggle="id_password"]').get_attribute(
+            "aria-pressed"
+        ) != "true":
+            raise AssertionError("The password visibility state was not announced.")
+        if page.locator("#id_password_confirmation").get_attribute("type") != "password":
+            raise AssertionError("Revealing the password also revealed its confirmation.")
+
+        confirmation_toggle.click()
+        if page.locator("#id_password_confirmation").get_attribute("type") != "text":
+            raise AssertionError("The confirmation visibility control did not reveal its field.")
+        if not page.locator(
+            '[data-password-toggle="id_password_confirmation"] [data-eye-slash-icon]'
+        ).is_visible():
+            raise AssertionError("The revealed confirmation icon state was not displayed.")
+        if page.locator(
+            '[data-password-toggle="id_password_confirmation"]'
+        ).get_attribute("aria-pressed") != "true":
+            raise AssertionError("The confirmation visibility state was not announced.")
+        if page.locator("#id_password").get_attribute("type") != "text":
+            raise AssertionError("Revealing the confirmation changed the password visibility.")
+
+        password_toggle = page.get_by_role(
+            "button",
+            name="Ocultar contraseña",
+            exact=True,
+        )
+        password_toggle.click()
+        if page.locator("#id_password").get_attribute("type") != "password":
+            raise AssertionError("The password visibility control did not hide its field.")
+        if not page.locator(
+            '[data-password-toggle="id_password"] [data-eye-icon]'
+        ).is_visible():
+            raise AssertionError("The hidden password icon state was not displayed.")
+        if page.locator("#id_password_confirmation").get_attribute("type") != "text":
+            raise AssertionError("Hiding the password also hid its confirmation.")
+
+        dimensions = page.evaluate(
+            "() => ({viewport: window.innerWidth, document: document.documentElement.scrollWidth})"
+        )
+        if dimensions["document"] > dimensions["viewport"]:
+            raise AssertionError(f"Mobile form overflows horizontally: {dimensions!r}.")
+        evidence = screenshot(
+            page,
+            "mobile",
+            "UI-PASSWORD-02-visibility-mobile",
+            run_stamp,
+        )
+        return "Visibility controls toggled independently; mobile document had no horizontal overflow.", evidence
 
     def create_room(page):
         login(page, "ui_admin")
@@ -910,6 +1039,8 @@ def functional_actions(run_stamp):
         ("UI-12", "Gestión de inasistencias", "Secretaría", "Registrar No-Show y mostrar confirmación.", noshow),
         ("UI-13", "Reportes", "Administrador", "Mostrar indicadores y tablas de reportes.", reports),
         ("UI-14", "Auditoría", "Administrador", "Mostrar acciones administrativas recientes.", audit),
+        ("UI-PASSWORD-01", "Confirmación de contraseña", "Administrador", "Bloquear confirmación vacía o distinta y mostrar un aviso único.", password_confirmation_validation),
+        ("UI-PASSWORD-02", "Controles de contraseña en móvil", "Administrador", "Alternar campos independientemente sin desbordamiento en móvil.", password_visibility_mobile),
     ]
 
 
@@ -921,6 +1052,7 @@ def rut_regression_actions(run_stamp):
         page.locator("#id_email").fill(f"{username}@example.invalid")
         page.locator("#id_role").select_option(value="ALUMNO")
         page.locator("#id_password").fill("Vx9!Qz2mNp7K")
+        page.locator("#id_password_confirmation").fill("Vx9!Qz2mNp7K")
         page.locator("#id_is_regular_student").check()
         page.locator("#id_is_active").check()
 
@@ -1608,7 +1740,7 @@ def render_ui_report(
         f"- **Rama:** `{branch_name}`",
         "- **Aplicación:** local, `127.0.0.1:8001`; SQLite en archivo temporal aislado.",
         "- **Datos:** cuentas, RUT y salas ficticios; backend de correo en memoria; sin base de producción.",
-        f"- **Entorno visual:** Python 3.12.10, Playwright {package_version('playwright')}, Google Chrome {browser_version}; `collectstatic` completado.",
+        f"- **Entorno visual:** Python {sys.version.split()[0]}, Playwright {package_version('playwright')}, Google Chrome {browser_version}; `collectstatic` completado.",
         f"- **Bootstrap:** versión {BOOTSTRAP_VERSION}; CSS y JavaScript originales desde `tests/ui_assets/bootstrap-5.3.2/`, servidos localmente al interceptar las URLs CDN exactas en Playwright.",
         "- **Validación de Bootstrap:** ambas respuestas interceptadas como HTTP 200; banner JavaScript y API runtime verificados como 5.3.2; CSS verificado por `box-sizing: border-box`.",
         "- **Procedencia:** archivos originales del tag oficial `twbs/bootstrap` v5.3.2; fuentes y hashes en `tests/ui_assets/bootstrap-5.3.2/PROVENANCE.md`.",
@@ -1635,12 +1767,13 @@ def render_ui_report(
         )
         + ".",
         "",
-        "La inspección es automatizada con navegador; no representa entrevistas, opiniones ni pruebas con usuarios reales. Las 62 pruebas Django existentes y sus aserciones se conservaron sin cambios.",
+        "La inspección es automatizada con navegador; no representa entrevistas, opiniones ni pruebas con usuarios reales. Los flujos y regresiones UI existentes se conservaron.",
     ]
     if rut_case_count:
         original_cases = [
             row for row in results
             if not row["case_id"].startswith("UI-AUTH-")
+            and not row["case_id"].startswith("UI-PASSWORD-")
             and (
                 previous_run["version"] != "v2"
                 or row["case_id"] not in {case[0] for case in RUT_REGRESSION_CASES}
@@ -1661,7 +1794,8 @@ def render_ui_report(
                 + (
                     f" Se agregaron aparte {rut_case_count} casos de regresión RUT."
                     if previous_run["version"] == "v2"
-                    else f" Se agregaron {auth_case_count} casos UI de autenticación y se mantuvieron las regresiones RUT."
+                    else f" Se mantuvieron las regresiones RUT y las evidencias UI de autenticación, y se añadieron "
+                    f"{sum(row['case_id'].startswith('UI-PASSWORD-') for row in results)} casos de confirmación de contraseña."
                 ),
             ]
         )
@@ -2025,8 +2159,8 @@ def main():
                 f"{baseline['omitted']} omitted; duration={previous_run['duration']:.1f}s.",
             )
         try:
-            if sys.version_info[:3] != (3, 12, 10):
-                raise RuntimeError(f"Expected Python 3.12.10, found {sys.version.split()[0]}.")
+            if sys.version_info[:2] != (3, 12):
+                raise RuntimeError(f"Expected Python 3.12.x, found {sys.version.split()[0]}.")
             if not chrome_path:
                 raise RuntimeError("Google Chrome executable was not found.")
             bootstrap_hashes = verify_bootstrap_asset_files()
@@ -2216,6 +2350,8 @@ def main():
         f"{totals['Fallida']} failed, {totals['Error']} errors, {totals['Omitida']} omitted."
     )
     if infrastructure_error:
+        return 1
+    if totals["Fallida"] or totals["Error"]:
         return 1
     return 0
 
