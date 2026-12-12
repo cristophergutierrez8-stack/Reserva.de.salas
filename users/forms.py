@@ -1,11 +1,6 @@
 from django import forms
 from django.contrib.auth.password_validation import validate_password
-from django.core.exceptions import ValidationError
 from users.models import User
-from users.rut import (
-    RUT_REQUIRED_ERROR,
-    normalize_rut,
-)
 
 
 class LoginForm(forms.Form):
@@ -60,15 +55,7 @@ class UserAdminForm(forms.ModelForm):
         return password
 
     def clean_rut(self):
-        rut = self.cleaned_data.get('rut')
-        if not rut:
-            return ''
-        if self.data.get('role') != User.Role.ALUMNO:
-            return rut.strip()
-        try:
-            return normalize_rut(rut)
-        except ValidationError as error:
-            raise forms.ValidationError(error.messages) from error
+        return (self.cleaned_data.get('rut') or '').strip()
 
     def clean(self):
         cleaned_data = super().clean()
@@ -80,11 +67,6 @@ class UserAdminForm(forms.ModelForm):
                     'password_confirmation',
                     "Las contraseñas no coinciden.",
                 )
-        if (
-            cleaned_data.get('role') == User.Role.ALUMNO
-            and not cleaned_data.get('rut')
-        ):
-            self.add_error('rut', RUT_REQUIRED_ERROR)
         if self.errors.get('password'):
             self.fields['password'].widget.attrs['aria-invalid'] = 'true'
         if self.errors.get('password_confirmation'):
