@@ -77,6 +77,7 @@ RESPONSIVE_CASES = [
     ("OVERLAP", "Ausencia de superposición y desbordamiento"),
     ("TEXT", "Legibilidad básica de textos"),
     ("FORMS-TABLES", "Visualización de formularios y tablas"),
+    ("TABLE-CARDS", "Tablas en tarjetas sin desplazamiento horizontal"),
     ("BUTTONS", "Accesibilidad básica de controles"),
     ("NAVIGATION", "Navegación entre pantallas"),
     ("CONSISTENCY", "Consistencia de colores y tipografías"),
@@ -264,6 +265,12 @@ RESPONSIVE_DETAILS = {
         "Formularios directos/asistidos y páginas con tablas.",
         "Medir controles visibles y contenedores de tablas responsivas.",
     ),
+    "TABLE-CARDS": (
+        "Solicitud INACAP: tablas legibles en pantallas pequeñas",
+        "Verificar que todas las columnas de cada tabla sean visibles sin desplazamiento horizontal en móvil.",
+        "Páginas de reservas, usuarios, salas, No-Show, reportes y auditoría con datos ficticios.",
+        "En viewport móvil, comprobar diseño de filas en tarjetas, rótulos por celda y ausencia de overflow en tabla/contenedor; en escritorio, conservar display de tabla.",
+    ),
     "BUTTONS": (
         "Solicitud UI, adaptabilidad 2: accesibilidad de botones",
         "Comprobar nombres accesibles detectables y foco inicial de teclado visible.",
@@ -302,6 +309,22 @@ PAGE_METRICS = r"""
     )];
     const controls = allControls.filter(visible);
     const tables = [...document.querySelectorAll("main table")].filter(visible);
+    const tableLayouts = tables.map((table) => {
+        const wrapper = table.closest(".table-responsive");
+        const rows = [...table.querySelectorAll("tbody > tr")];
+        const cells = [...table.querySelectorAll("tbody > tr > td")];
+        return {
+            hasMobileCardClass: table.classList.contains("table-cards-mobile"),
+            display: getComputedStyle(table).display,
+            rowsDisplayBlock: rows.length > 0 &&
+                rows.every((row) => getComputedStyle(row).display === "block"),
+            cellCount: cells.length,
+            labeledCellCount: cells.filter((cell) => cell.dataset.label?.trim()).length,
+            wrapperClientWidth: wrapper ? wrapper.clientWidth : 0,
+            wrapperScrollWidth: wrapper ? wrapper.scrollWidth : 0,
+            tableScrollWidth: table.scrollWidth,
+        };
+    });
     const main = document.querySelector("main");
     const nav = document.querySelector(".navbar-custom");
     const navRect = nav ? nav.getBoundingClientRect() : null;
@@ -351,6 +374,7 @@ PAGE_METRICS = r"""
         )].filter(visible).length,
         tableCount: tables.length,
         wrappedTableCount: tables.filter((table) => table.closest(".table-responsive")).length,
+        tableLayouts,
         contentOverflowCount: overflowingElements.length,
         overflowingElements: overflowingElements.slice(0, 10).map((el) => ({
             tag: el.tagName,
@@ -1429,6 +1453,7 @@ def add_responsive_metrics(results, device, width, height, samples, keyboard_foc
             ("OVERLAP", "Ausencia de superposición y desbordamiento"),
             ("TEXT", "Legibilidad básica de textos"),
             ("FORMS-TABLES", "Visualización de formularios y tablas"),
+            ("TABLE-CARDS", "Tablas en tarjetas sin desplazamiento horizontal"),
             ("CONSISTENCY", "Consistencia de colores y tipografías"),
         ):
             add_result(
@@ -1511,6 +1536,56 @@ def add_responsive_metrics(results, device, width, height, samples, keyboard_foc
             0,
             evidence,
             "" if forms_ok and tables_ok else "INC-UI-RESP",
+        )
+
+        mobile_cards = width <= 575.98
+        table_layouts = [
+            layout
+            for sample in samples
+            for layout in sample["tableLayouts"]
+        ]
+        if mobile_cards:
+            table_layouts_ok = bool(table_layouts) and all(
+                layout["hasMobileCardClass"]
+                and layout["display"] == "block"
+                and layout["rowsDisplayBlock"]
+                and layout["cellCount"] > 0
+                and layout["cellCount"] == layout["labeledCellCount"]
+                and layout["wrapperClientWidth"] > 0
+                and layout["wrapperScrollWidth"] <= layout["wrapperClientWidth"] + 1
+                and layout["tableScrollWidth"] <= layout["wrapperClientWidth"] + 1
+                for layout in table_layouts
+            )
+            obtained = (
+                f"Tarjetas verificadas={sum(layout['hasMobileCardClass'] and layout['rowsDisplayBlock'] for layout in table_layouts)}/{len(table_layouts)}; "
+                f"celdas con rótulo={sum(layout['labeledCellCount'] for layout in table_layouts)}/{sum(layout['cellCount'] for layout in table_layouts)}; "
+                f"tablas sin overflow horizontal={sum(layout['wrapperScrollWidth'] <= layout['wrapperClientWidth'] + 1 and layout['tableScrollWidth'] <= layout['wrapperClientWidth'] + 1 for layout in table_layouts)}/{len(table_layouts)}."
+            )
+            expected = "Todas las celdas visibles como tarjetas rotuladas y sin scroll horizontal."
+        else:
+            table_layouts_ok = bool(table_layouts) and all(
+                layout["display"] == "table"
+                and layout["cellCount"] == layout["labeledCellCount"]
+                for layout in table_layouts
+            )
+            obtained = (
+                f"Tablas con presentación de escritorio={sum(layout['display'] == 'table' for layout in table_layouts)}/{len(table_layouts)}; "
+                f"celdas rotuladas={sum(layout['labeledCellCount'] for layout in table_layouts)}/{sum(layout['cellCount'] for layout in table_layouts)}."
+            )
+            expected = "Conservar el diseño tabular de escritorio y los rótulos de las celdas."
+        add_result(
+            results,
+            f"RSP-{device}-TABLE-CARDS",
+            "Tablas en tarjetas sin desplazamiento horizontal",
+            "Responsive",
+            "Tablas con datos",
+            resolution,
+            expected,
+            obtained,
+            "Aprobada" if table_layouts_ok else "Fallida",
+            0,
+            evidence,
+            "" if table_layouts_ok else "INC-UI-TABLES",
         )
 
         style_values = {
@@ -1711,10 +1786,10 @@ def render_ui_report(
     planned = len(FUNCTIONAL_CASES) + len(VIEWPORTS) * len(RESPONSIVE_CASES)
     rut_case_count = (
         len(RUT_REGRESSION_CASES)
-        if previous_run and previous_run["version"] in ("v2", "v3")
+        if previous_run and previous_run["version"] in ("v2", "v3", "v4")
         else 0
     )
-    auth_case_count = 2 if previous_run and previous_run["version"] == "v3" else 0
+    auth_case_count = 2 if previous_run and previous_run["version"] in ("v3", "v4") else 0
     planned += rut_case_count
     planned += auth_case_count
     executed = totals["Aprobada"] + totals["Fallida"] + totals["Error"]
@@ -2123,10 +2198,10 @@ def planned_case_rows(results, reason, include_rut=False, include_auth=False):
 
 def main():
     parser = argparse.ArgumentParser(description="Run isolated Playwright UI evaluation.")
-    parser.add_argument("--version", choices=("v2", "v3", "v4"), help="Write versioned evidence without replacing earlier runs.")
+    parser.add_argument("--version", choices=("v2", "v3", "v4", "v5"), help="Write versioned evidence without replacing earlier runs.")
     args = parser.parse_args()
     suffix = f"-{args.version}" if args.version else ""
-    previous_version = {"v2": "v1", "v3": "v2", "v4": "v3"}.get(args.version)
+    previous_version = {"v2": "v1", "v3": "v2", "v4": "v3", "v5": "v4"}.get(args.version)
     previous_run = load_previous_ui_run(previous_version) if previous_version else None
     REPORTS.mkdir(exist_ok=True)
     run_stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -2244,7 +2319,7 @@ def main():
                             action,
                             run_stamp,
                         )
-                    if args.version in ("v3", "v4"):
+                    if args.version in ("v3", "v4", "v5"):
                         for case_id, name, role, expected, action in rut_regression_actions(run_stamp):
                             run_ui_case(
                                 browser,
@@ -2258,7 +2333,7 @@ def main():
                                 run_stamp,
                             )
                     capture_responsive(browser, log, results, run_stamp)
-                    if args.version == "v4":
+                    if args.version in ("v4", "v5"):
                         capture_auth_lockout_evidence(
                             browser,
                             log,
@@ -2297,8 +2372,8 @@ def main():
             planned_case_rows(
                 results,
                 infrastructure_error,
-                include_rut=args.version in ("v3", "v4"),
-                include_auth=args.version == "v4",
+                include_rut=args.version in ("v3", "v4", "v5"),
+                include_auth=args.version in ("v4", "v5"),
             )
 
         with results_path.open("w", encoding="utf-8", newline="") as output:

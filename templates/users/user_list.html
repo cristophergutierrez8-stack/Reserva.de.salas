@@ -17,7 +17,7 @@
 
 <div class="card card-custom p-3 p-md-4">
     <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0 text-nowrap">
+        <table class="table table-hover align-middle mb-0 text-nowrap table-cards-mobile">
             <thead class="table-light">
                 <tr>
                     <th>Usuario</th>
@@ -32,10 +32,10 @@
             <tbody>
                 {% for u in users_list %}
                 <tr>
-                    <td><strong>{{ u.username }}</strong></td>
-                    <td><span class="font-monospace">{{ u.rut|default:"---" }}</span></td>
-                    <td>{{ u.get_full_name|default:u.username }}</td>
-                    <td>
+                    <td data-label="Usuario"><strong>{{ u.username }}</strong></td>
+                    <td data-label="RUT"><span class="font-monospace">{{ u.rut|default:"---" }}</span></td>
+                    <td data-label="Nombre Completo">{{ u.get_full_name|default:u.username }}</td>
+                    <td data-label="Rol">
                         <span class="badge badge-role
                             {% if u.is_alumno %}badge-alumno
                             {% elif u.is_secretaria %}badge-secretaria
@@ -43,21 +43,21 @@
                             {{ u.get_role_display }}
                         </span>
                     </td>
-                    <td>
+                    <td data-label="Alumno Regular">
                         {% if u.is_regular_student %}
                             <span class="badge bg-success">Sí (Regular)</span>
                         {% else %}
                             <span class="badge bg-warning text-dark">No (Irregular)</span>
                         {% endif %}
                     </td>
-                    <td>
+                    <td data-label="Estado Cuenta">
                         {% if u.is_active %}
                             <span class="badge bg-success">Activo</span>
                         {% else %}
                             <span class="badge bg-secondary">Inactivo</span>
                         {% endif %}
                     </td>
-                    <td>
+                    <td data-label="Acciones">
                         <div class="d-flex flex-column flex-sm-row flex-wrap gap-2">
                             <a href="{% url 'user_edit' u.pk %}" class="btn btn-outline-primary btn-sm">
                                 <i class="bi bi-pencil"></i> Editar
