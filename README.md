@@ -1,64 +1,69 @@
-# RESERVA-SALAS
+# Reserva de Salas
 
-Sistema web responsive de reserva de salas para una institución educativa.
+Aplicación web responsive para autenticación por roles, disponibilidad y reserva de salas, cancelación e historial, reserva asistida, administración de salas y usuarios, reportes, No-Show, bloqueo temporal y auditoría. La implementación actual usa Python 3.12, Django 4.2, PostgreSQL en Render, Django Auth, Bootstrap 5 y WhiteNoise.
 
-## Base documental
-- `AGENTS.md`: reglas para agentes.
-- `MEMORY.md`: memoria del proyecto.
-- `docs/constitution.md`: principios obligatorios.
-- `specs/001-reserva-salas/spec.md`: especificación.
-- `specs/001-reserva-salas/plan.md`: plan.
-- `specs/001-reserva-salas/tasks.md`: tareas.
-- `.agents/skills/`: frontend, Django, base de datos, testing, seguridad y UML.
-- `.opencode/agents/`: agentes especializados.
-- `.opencode/commands/`: comandos.
+## Desarrollo local desde cero
 
-## Inicio previsto
-1. Crear entorno virtual.
-2. Instalar Django 4.2.x.
-3. Configurar MySQL/MariaDB.
-4. Crear proyecto Django.
-5. Implementar autenticación y roles.
-6. Implementar salas y reservas.
-7. Implementar reglas de negocio.
-8. Implementar frontend responsive.
-9. Implementar No-Show y bloqueo.
-10. Ejecutar pruebas.
-11. Actualizar UML con base en el código real.
+Requiere Python 3.12.x y `pip`. SQLite es la base local predeterminada; PostgreSQL se configura mediante `DATABASE_URL`.
 
-Los resultados de pruebas y evidencias se generan solo después de ejecutar el prototipo.
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+cp .env.example .env
+```
 
-## Despliegue en Render
-1. Sube el proyecto a un repositorio de GitHub. El archivo `.gitignore` excluye `.env`, `db.sqlite3` y archivos generados; no subas secretos ni datos locales.
-2. En Render, selecciona **New +** > **Blueprint**, conecta el repositorio y aplica el blueprint definido en `render.yaml`.
-3. Render creará el servicio web y PostgreSQL. El servicio ejecuta las migraciones al iniciar y sirve los archivos estáticos con WhiteNoise.
-4. El blueprint deja desactivado el bootstrap inicial de Administrador por defecto. Para crear el primero sin Render Shell, sigue el procedimiento de **Acceso inicial en Render** antes de desplegar.
+Edita `.env` localmente y asigna una `SECRET_KEY` generada para desarrollo; no copies credenciales de producción. Para la base local predeterminada:
 
-El blueprint genera `SECRET_KEY` y enlaza `DATABASE_URL` automáticamente. Render proporciona `RENDER_EXTERNAL_HOSTNAME`, que Django usa para validar el dominio asignado. La configuración actual usa planes gratuitos, sujetos a límites y políticas de retención de Render; revisa sus condiciones antes de usar datos reales.
+```bash
+python manage.py migrate
+python manage.py collectstatic --noinput
+python manage.py runserver
+```
 
-Para desarrollo local, crea un `.env` a partir de `.env.example` y define `SECRET_KEY` con un valor aleatorio generado por Django. No uses la clave de desarrollo como secreto de producción.
+La aplicación queda disponible en `http://127.0.0.1:8000/`. Las pruebas Django se ejecutan con `python manage.py test`. Para las evaluaciones adicionales instala `requirements-ui.txt` o `requirements-performance.txt`; Playwright requiere además un navegador compatible instalado. Las pruebas de concurrencia deben ejecutarse con PostgreSQL, no se acreditan con SQLite.
 
-### Correo de confirmación
+Variables locales opcionales y de correo están descritas en `.env.example`. `SECRET_KEY` es obligatoria. `DATABASE_URL`, cuando existe, prevalece sobre `DB_ENGINE`/`DB_NAME` y los demás parámetros locales. Sin ella, la aplicación usa SQLite. En desarrollo el backend de correo predeterminado es la consola.
 
-Las reservas confirmadas envían un correo si el alumno tiene una dirección válida. En Render, configura `EMAIL_HOST`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` y `DEFAULT_FROM_EMAIL` con los datos SMTP de un proveedor elegido por la institución. `EMAIL_PORT` usa `587` y `EMAIL_USE_TLS` usa `True` por defecto. No guardes credenciales SMTP en GitHub. En desarrollo, `EMAIL_BACKEND=django.core.mail.backends.console.EmailBackend` escribe el mensaje en la consola en lugar de enviarlo.
+## Funcionalidad implementada
 
-La protección de login bloquea una combinación de usuario e IP después de 5 intentos fallidos y aplica un período de espera de 15 minutos. Los intentos quedan registrados por django-axes en la base de datos.
+- Alumno: login, consulta de disponibilidad, reserva directa, historial y cancelación conforme a las reglas de negocio.
+- Secretaría: reserva asistida mediante RUT, sujeta a las mismas reglas de reserva.
+- Administración: usuarios y permisos, salas, No-Show, auditoría y reportes.
+- El backend valida permisos, disponibilidad, duración máxima de una hora, capacidad, límite diario, conflictos, bloqueo y ventana de cancelación.
+- Las reservas confirmadas envían correo después del commit si el alumno tiene un email válido. SMTP se configura con `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USE_TLS`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` y `DEFAULT_FROM_EMAIL`.
+- La autenticación bloquea la combinación exacta de usuario e IP tras **3 intentos fallidos consecutivos durante 60 minutos**, mediante django-axes. El contador se restablece al autenticar correctamente.
+- Los reportes de Secretaría y Administración están en `/reportes/`; incluyen filtros por fecha y sala. Las horas reservadas no representan un porcentaje de ocupación.
 
-### Reportes
+## Despliegue configurado en Render
 
-Los reportes están disponibles para Secretaría y Administración en `/reportes/`. Permiten filtrar por fechas y sala e informan reservas por estado, sala y fecha, bloqueos vigentes y horas de reservas confirmadas. Las horas reservadas describen duración registrada; no son un porcentaje de ocupación, ya que el sistema no define horarios disponibles por sala.
+`render.yaml` declara un servicio web Python y una base PostgreSQL. El build instala `requirements.txt` y ejecuta `collectstatic --noinput`; al iniciar, el servicio aplica `migrate --noinput`, ejecuta el comando de bootstrap inicial y luego Gunicorn. El bootstrap no crea ni modifica cuentas mientras `INITIAL_ADMIN_BOOTSTRAP` no sea `true`. `SECRET_KEY` se genera en Render y `DATABASE_URL` se enlaza a la base declarada.
 
-## Acceso para evaluación
+Render termina HTTPS antes de enviar el tráfico a Django. Con `DEBUG=False`, la aplicación confía en `X-Forwarded-Proto: https`, redirige a HTTPS y marca las cookies de sesión y CSRF como seguras. HSTS está activo con max-age de un año. `SECURE_HSTS_INCLUDE_SUBDOMAINS` y `SECURE_HSTS_PRELOAD` permanecen desactivados deliberadamente: habilitarlos requiere confirmar que todos los subdominios afectados sirven exclusivamente HTTPS.
+
+SMTP y los valores marcados `sync: false` deben configurarse en el entorno de Render, no en Git. El bootstrap inicial es optativo y debe desactivarse y eliminarse su contraseña del entorno inmediatamente después de crear/recuperar la cuenta `admin`. Consulta [Acceso inicial en Render](#acceso-inicial-en-render) y la [guía de mantenimiento](docs/maintenance-guide.md).
+
+La configuración del blueprint usa planes gratuitos; confirma límites, retención y disponibilidad de respaldos directamente con Render antes de depender de ellos o almacenar datos reales.
+
 ### Acceso inicial en Render
 
-Para el primer despliegue que necesite una cuenta administradora, configura estas variables en **Render > servicio web > Environment**:
+Solo durante el bootstrap inicial, configura en **Render > servicio web > Environment**:
 
 - `INITIAL_ADMIN_BOOTSTRAP=true`
 - `INITIAL_ADMIN_USERNAME=admin`
-- `INITIAL_ADMIN_PASSWORD`: una contraseña fuerte, introducida solo en Render y que cumpla la política vigente.
+- `INITIAL_ADMIN_PASSWORD`: una contraseña única que cumpla los validadores actuales.
 
-Después del despliegue, el comando ejecutado tras las migraciones trabaja únicamente con el username configurado `admin`, aunque ya existan otros administradores. Si `admin` no existe, lo crea con rol Administrador y permisos de superusuario. Si ya existe como administrador o superusuario, restablece su contraseña durante el bootstrap. En ambos casos valida la contraseña con los validadores actuales y usa `set_password()`. Al restablecerla, limpia solo los intentos de django-axes asociados a `admin`; Axes permanece habilitado. Si `admin` existe como cuenta no administrativa, el arranque falla sin modificarla. No crea `alumno1` ni `secretaria`, ni modifica otros usuarios. Estos cambios ocurren solo cuando `INITIAL_ADMIN_BOOTSTRAP=true`.
+Tras el arranque y el primer acceso, cambia `INITIAL_ADMIN_BOOTSTRAP` a `false` o elimínala y elimina `INITIAL_ADMIN_PASSWORD` del servicio. El comando solo gestiona el username configurado `admin`; no crea alumnos ni Secretaría ni modifica otras cuentas. Las altas normales de cuentas se realizan desde la interfaz administrativa. Nunca pongas la contraseña en el repositorio, informes o chat.
 
-Inicia sesión en `/login/` y confirma que puedes administrar usuarios. **Inmediatamente después**, cambia `INITIAL_ADMIN_BOOTSTRAP` a `false` (o elimínala) y elimina `INITIAL_ADMIN_PASSWORD` de Environment en Render. El comando permanece en el arranque, pero cuando el indicador no es `true` no crea ni modifica usuarios. No escribas la contraseña en GitHub, en este archivo ni en el chat.
+## Documentación y evidencias
 
-Una vez dentro, crea las cuentas Alumno y Secretaría desde **Usuarios > Crear Nuevo Usuario** (`/usuarios/nuevo/`). La gestión normal de usuarios utiliza la interfaz y no necesita Render Shell.
+- Especificación, plan y tareas: `specs/001-reserva-salas/`.
+- Configuración y comprobaciones desde cero: [informe de instalación](reports/installation-validation.md).
+- Trazabilidad y límites de cobertura: [matriz final](reports/final-traceability-matrix.md).
+- Prueba PostgreSQL de respaldo/restauración: [informe](reports/backup-restore-validation.md).
+- Evidencia de los PR #5–#9: [índice final](reports/final-evidence-index.md).
+- [Contribuciones](reports/team-contributions.md) y [mantenimiento, recuperación y reversión](docs/maintenance-guide.md).
+- Resultados previos de pruebas: `reports/final-technical-validation.md`, `reports/test-report-v6.md`, `reports/ui-test-report-v4.md` y `reports/performance-report.md`.
+
+La validación de cierre no alteró producción ni infraestructura y no repitió las suites completas Django, Playwright o Locust.
