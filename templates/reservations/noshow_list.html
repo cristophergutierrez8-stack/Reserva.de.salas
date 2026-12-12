@@ -15,7 +15,7 @@
     <h5 class="fw-bold text-danger mb-3"><i class="bi bi-shield-x me-2"></i>Alumnos con Bloqueo Temporal Activo (3 Días Calendario)</h5>
     {% if blocked_users %}
     <div class="table-responsive">
-        <table class="table table-sm table-hover align-middle mb-0 text-nowrap">
+        <table class="table table-sm table-hover align-middle mb-0 text-nowrap table-cards-mobile">
             <thead class="table-light">
                 <tr>
                     <th>Usuario</th>
@@ -27,10 +27,10 @@
             <tbody>
                 {% for u in blocked_users %}
                 <tr>
-                    <td><strong>{{ u.username }}</strong></td>
-                    <td><span class="font-monospace">{{ u.rut|default:"---" }}</span></td>
-                    <td>{{ u.get_full_name|default:u.username }}</td>
-                    <td><span class="badge bg-danger fs-6">{{ u.blocked_until|date:"d/m/Y H:i" }} hrs</span></td>
+                    <td data-label="Usuario"><strong>{{ u.username }}</strong></td>
+                    <td data-label="RUT"><span class="font-monospace">{{ u.rut|default:"---" }}</span></td>
+                    <td data-label="Nombre Completo">{{ u.get_full_name|default:u.username }}</td>
+                    <td data-label="Bloqueado Hasta"><span class="badge bg-danger fs-6">{{ u.blocked_until|date:"d/m/Y H:i" }} hrs</span></td>
                 </tr>
                 {% endfor %}
             </tbody>
@@ -48,7 +48,7 @@
     <h5 class="fw-bold mb-3"><i class="bi bi-clock-history me-2"></i>Reservas Confirmadas Finalizadas Elegibles para No-Show</h5>
     {% if past_reservations %}
     <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0 text-nowrap">
+        <table class="table table-hover align-middle mb-0 text-nowrap table-cards-mobile">
             <thead class="table-light">
                 <tr>
                     <th># ID</th>
@@ -63,16 +63,16 @@
             <tbody>
                 {% for r in past_reservations %}
                 <tr>
-                    <td><strong>#{{ r.pk }}</strong></td>
-                    <td>
+                    <td data-label="# ID"><strong>#{{ r.pk }}</strong></td>
+                    <td data-label="Alumno Beneficiario">
                         <strong>{{ r.student.get_full_name|default:r.student.username }}</strong><br>
                         <small class="text-muted font-monospace">RUT: {{ r.student.rut|default:"N/A" }}</small>
                     </td>
-                    <td>{{ r.room.name }} ({{ r.room.code }})</td>
-                    <td>{{ r.date|date:"d/m/Y" }}</td>
-                    <td><span class="badge bg-secondary">{{ r.start_time|time:"H:i" }} - {{ r.end_time|time:"H:i" }}</span></td>
-                    <td><span class="badge bg-success">Confirmada</span></td>
-                    <td>
+                    <td data-label="Sala">{{ r.room.name }} ({{ r.room.code }})</td>
+                    <td data-label="Fecha">{{ r.date|date:"d/m/Y" }}</td>
+                    <td data-label="Horario Término"><span class="badge bg-secondary">{{ r.start_time|time:"H:i" }} - {{ r.end_time|time:"H:i" }}</span></td>
+                    <td data-label="Estado Actual"><span class="badge bg-success">Confirmada</span></td>
+                    <td data-label="Acción">
                         <form method="post" action="{% url 'register_noshow' r.pk %}" onsubmit="return confirm('¿Confirmar registro de No-Show para la reserva #{{ r.pk }}?\n\nEsto aplicará de forma automática e inmediata un bloqueo de 3 días calendario al alumno.');">
                             {% csrf_token %}
                             <button type="submit" class="btn btn-danger btn-sm fw-semibold">

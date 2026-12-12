@@ -13,7 +13,7 @@
 <div class="card card-custom p-3 p-md-4">
     {% if logs %}
     <div class="table-responsive">
-        <table class="table table-sm table-hover align-middle mb-0 text-nowrap">
+        <table class="table table-sm table-hover align-middle mb-0 text-nowrap table-cards-mobile">
             <thead class="table-light">
                 <tr>
                     <th>Fecha y Hora</th>
@@ -26,11 +26,11 @@
             <tbody>
                 {% for log in logs %}
                 <tr>
-                    <td><small class="font-monospace text-muted">{{ log.created_at|date:"d/m/Y H:i:s" }}</small></td>
-                    <td><strong>{{ log.user.username|default:"Sistema" }}</strong></td>
-                    <td><span class="badge bg-primary">{{ log.action }}</span></td>
-                    <td><span class="font-monospace small">{{ log.entity_affected }}</span></td>
-                    <td><small>{{ log.details }}</small></td>
+                    <td data-label="Fecha y Hora"><small class="font-monospace text-muted">{{ log.created_at|date:"d/m/Y H:i:s" }}</small></td>
+                    <td data-label="Usuario Ejecutor"><strong>{{ log.user.username|default:"Sistema" }}</strong></td>
+                    <td data-label="Acción"><span class="badge bg-primary">{{ log.action }}</span></td>
+                    <td data-label="Recurso Afectado"><span class="font-monospace small">{{ log.entity_affected }}</span></td>
+                    <td data-label="Detalles"><small>{{ log.details }}</small></td>
                 </tr>
                 {% endfor %}
             </tbody>

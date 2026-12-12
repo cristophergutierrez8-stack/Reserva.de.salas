@@ -75,16 +75,16 @@
             <p class="text-muted small">Horas reservadas corresponde a la duración de reservas confirmadas en el período; no es un porcentaje de disponibilidad.</p>
             {% if room_stats %}
             <div class="table-responsive">
-                <table class="table table-hover align-middle">
+                <table class="table table-hover align-middle table-cards-mobile">
                     <thead class="table-light">
                         <tr><th>Sala</th><th>Reservas</th><th>Horas reservadas</th></tr>
                     </thead>
                     <tbody>
                         {% for item in room_stats %}
                         <tr>
-                            <td><strong>{{ item.room.name }}</strong><div class="small text-muted">{{ item.room.code }}</div></td>
-                            <td>{{ item.reservation_count }}</td>
-                            <td>{{ item.reserved_hours }}</td>
+                            <td data-label="Sala"><strong>{{ item.room.name }}</strong><div class="small text-muted">{{ item.room.code }}</div></td>
+                            <td data-label="Reservas">{{ item.reservation_count }}</td>
+                            <td data-label="Horas reservadas">{{ item.reserved_hours }}</td>
                         </tr>
                         {% endfor %}
                     </tbody>
@@ -101,11 +101,11 @@
             <h5 class="fw-bold mb-3"><i class="bi bi-calendar3 me-2 text-success"></i>Reservas por período</h5>
             {% if reservations_by_period %}
             <div class="table-responsive">
-                <table class="table table-hover align-middle">
+                <table class="table table-hover align-middle table-cards-mobile">
                     <thead class="table-light"><tr><th>Fecha</th><th>Total de reservas</th></tr></thead>
                     <tbody>
                         {% for item in reservations_by_period %}
-                        <tr><td>{{ item.date|date:"d/m/Y" }}</td><td>{{ item.count }}</td></tr>
+                        <tr><td data-label="Fecha">{{ item.date|date:"d/m/Y" }}</td><td data-label="Total de reservas">{{ item.count }}</td></tr>
                         {% endfor %}
                     </tbody>
                 </table>

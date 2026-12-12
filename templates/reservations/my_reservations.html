@@ -22,7 +22,7 @@
 <div class="card card-custom p-4">
     {% if reservations %}
     <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
+        <table class="table table-hover align-middle mb-0 table-cards-mobile">
             <thead class="table-light">
                 <tr>
                     <th># ID</th>
@@ -38,23 +38,23 @@
             <tbody>
                 {% for r in reservations %}
                 <tr>
-                    <td><strong>#{{ r.pk }}</strong></td>
-                    <td>
+                    <td data-label="# ID"><strong>#{{ r.pk }}</strong></td>
+                    <td data-label="Alumno">
                         {{ r.student.get_full_name|default:r.student.username }}
                         {% if r.student.rut %}<br><small class="text-muted font-monospace">{{ r.student.rut }}</small>{% endif %}
                     </td>
-                    <td>
+                    <td data-label="Sala">
                         <strong>{{ r.room.name }}</strong><br>
                         <small class="badge bg-secondary font-monospace">{{ r.room.code }}</small>
                     </td>
-                    <td>{{ r.date|date:"d/m/Y" }}</td>
-                    <td>
+                    <td data-label="Fecha">{{ r.date|date:"d/m/Y" }}</td>
+                    <td data-label="Horario">
                         <span class="badge bg-light text-dark border">
                             {{ r.start_time|time:"H:i" }} - {{ r.end_time|time:"H:i" }}
                         </span>
                     </td>
-                    <td>{{ r.attendees_count }} / {{ r.room.capacity }}</td>
-                    <td>
+                    <td data-label="Asistentes">{{ r.attendees_count }} / {{ r.room.capacity }}</td>
+                    <td data-label="Estado">
                         {% if r.status == 'CONFIRMADA' %}
                             <span class="badge bg-success"><i class="bi bi-check-circle me-1"></i>Confirmada</span>
                         {% elif r.status == 'CANCELADA' %}
@@ -63,7 +63,7 @@
                             <span class="badge bg-danger"><i class="bi bi-exclamation-triangle me-1"></i>No-Show</span>
                         {% endif %}
                     </td>
-                    <td>
+                    <td data-label="Acciones">
                         <div class="btn-group btn-group-sm">
                             <a href="{% url 'reservation_detail' r.pk %}" class="btn btn-outline-info" title="Ver Detalle">
                                 <i class="bi bi-eye"></i>

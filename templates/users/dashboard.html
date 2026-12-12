@@ -100,7 +100,7 @@
 
     {% if upcoming_reservations %}
     <div class="dashboard-panel table-responsive">
-        <table class="table table-hover align-middle text-nowrap">
+        <table class="table table-hover align-middle text-nowrap table-cards-mobile">
             <thead class="table-light">
                 <tr>
                     <th>Código</th>
@@ -114,12 +114,12 @@
             <tbody>
                 {% for res in upcoming_reservations %}
                 <tr>
-                    <td><strong>#{{ res.pk }}</strong></td>
-                    <td>{{ res.room.name }} ({{ res.room.code }})</td>
-                    <td>{{ res.date|date:"d/m/Y" }}</td>
-                    <td><span class="badge bg-info text-dark">{{ res.start_time|time:"H:i" }} - {{ res.end_time|time:"H:i" }}</span></td>
-                    <td>{{ res.attendees_count }} / {{ res.room.capacity }}</td>
-                    <td>
+                    <td data-label="Código"><strong>#{{ res.pk }}</strong></td>
+                    <td data-label="Sala">{{ res.room.name }} ({{ res.room.code }})</td>
+                    <td data-label="Fecha">{{ res.date|date:"d/m/Y" }}</td>
+                    <td data-label="Horario"><span class="badge bg-info text-dark">{{ res.start_time|time:"H:i" }} - {{ res.end_time|time:"H:i" }}</span></td>
+                    <td data-label="Asistentes">{{ res.attendees_count }} / {{ res.room.capacity }}</td>
+                    <td data-label="Acciones">
                         <a href="{% url 'reservation_detail' res.pk %}" class="btn btn-sm btn-outline-info">
                             <i class="bi bi-eye"></i> Detalle
                         </a>
