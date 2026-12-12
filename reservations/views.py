@@ -2,6 +2,7 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.core.exceptions import ValidationError
+from django.db.models import Prefetch
 from django.utils import timezone
 from datetime import date
 from rooms.models import Room
@@ -31,18 +32,22 @@ def availability_view(request):
         else:
             rooms = rooms.none()
 
-    # Buscar reservas confirmadas para la fecha
-    confirmed_reservations = Reservation.objects.filter(
-        date=selected_date,
-        status=Reservation.Status.CONFIRMADA
+    rooms = rooms.prefetch_related(
+        Prefetch(
+            'reservations',
+            queryset=Reservation.objects.filter(
+                date=selected_date,
+                status=Reservation.Status.CONFIRMADA,
+            ).order_by('start_time'),
+            to_attr='confirmed_reservations',
+        )
     )
 
     rooms_availability = []
     for room in rooms:
-        room_res = confirmed_reservations.filter(room=room).order_by('start_time')
         rooms_availability.append({
             'room': room,
-            'reservations': room_res
+            'reservations': room.confirmed_reservations,
         })
 
     context = {
