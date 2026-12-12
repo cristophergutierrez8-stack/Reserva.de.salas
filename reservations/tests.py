@@ -1,5 +1,7 @@
 from django.core import mail
+from django.db import connection
 from django.test import Client, TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 from django.urls import reverse
@@ -342,6 +344,45 @@ class ReservationBusinessRulesTests(TestCase):
             list(room_row['reservations']),
             [reserva],
         )
+
+    def test_disponibilidad_consulta_reservas_en_lote_para_todas_las_salas(self):
+        for index in range(10):
+            room = Room.objects.create(
+                name=f'Sala disponibilidad {index}',
+                code=f'DISP-{index}',
+                capacity=10,
+                is_active=True,
+            )
+            student = User.objects.create_user(
+                username=f'disponibilidad{index}',
+                role=User.Role.ALUMNO,
+                is_regular_student=True,
+            )
+            Reservation.objects.create(
+                student=student,
+                created_by=student,
+                room=room,
+                date=self.tomorrow,
+                start_time=time(10, 0),
+                end_time=time(11, 0),
+                attendees_count=1,
+                status=Reservation.Status.CONFIRMADA,
+            )
+
+        client = Client()
+        client.force_login(self.alumno2)
+        with CaptureQueriesContext(connection) as captured:
+            response = client.get(
+                reverse('availability'),
+                {'date': self.tomorrow.isoformat()},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        reservation_queries = [
+            query for query in captured.captured_queries
+            if 'FROM "reservations_reservation"' in query['sql']
+        ]
+        self.assertEqual(len(reservation_queries), 1)
 
     def test_cp13_historial_solo_muestra_reservas_del_alumno(self):
         own_reservation = Reservation.objects.create(
