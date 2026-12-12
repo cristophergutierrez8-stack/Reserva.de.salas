@@ -23,6 +23,11 @@ class AuditLog(models.Model):
         blank=True,
         verbose_name="Detalles / Metadatos"
     )
+    metadata = models.JSONField(
+        blank=True,
+        default=dict,
+        verbose_name="Metadatos estructurados"
+    )
     ip_address = models.GenericIPAddressField(
         null=True,
         blank=True,

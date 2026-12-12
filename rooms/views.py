@@ -27,7 +27,12 @@ def room_create_view(request):
                 user=request.user,
                 action="Sala Creada",
                 entity_affected=f"Sala {room.code}",
-                details=f"Administrador creó la sala {room.name} con capacidad para {room.capacity} personas."
+                details=f"Administrador creó la sala {room.name} con capacidad para {room.capacity} personas.",
+                metadata={
+                    "event_type": "room.created",
+                    "entity_type": "room",
+                    "entity_id": room.pk,
+                },
             )
             messages.success(request, f"La sala '{room.name}' fue creada exitosamente.")
             return redirect('room_list')
@@ -53,7 +58,12 @@ def room_edit_view(request, room_id):
                 user=request.user,
                 action="Sala Modificada",
                 entity_affected=f"Sala {updated_room.code}",
-                details=f"Administrador modificó la sala {updated_room.name} (Capacidad: {updated_room.capacity})."
+                details=f"Administrador modificó la sala {updated_room.name} (Capacidad: {updated_room.capacity}).",
+                metadata={
+                    "event_type": "room.updated",
+                    "entity_type": "room",
+                    "entity_id": updated_room.pk,
+                },
             )
             messages.success(request, f"La sala '{updated_room.name}' fue actualizada exitosamente.")
             return redirect('room_list')
@@ -79,7 +89,12 @@ def room_toggle_active_view(request, room_id):
         user=request.user,
         action=f"Sala {status_str}",
         entity_affected=f"Sala {room.code}",
-        details=f"Administrador cambió estado de la sala {room.code} a {status_str}."
+        details=f"Administrador cambió estado de la sala {room.code} a {status_str}.",
+        metadata={
+            "event_type": "room.activated" if room.is_active else "room.deactivated",
+            "entity_type": "room",
+            "entity_id": room.pk,
+        },
     )
     messages.success(request, f"La sala '{room.name}' ahora está {status_str}.")
     return redirect('room_list')
